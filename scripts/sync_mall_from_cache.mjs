@@ -49,15 +49,21 @@ for (const m of mall) {
     if (diff < best && diff <= maxDiff) { best = diff; idx = i; }
   });
   if (idx < 0 && options.length === 1) idx = 0;
+  // mọi option cùng giá (chỉ khác màu) -> áp live cho tất cả
+  const prices = options.map((o) => Number(o.price_krw)).filter((x) => x > 0);
+  const samePrice = prices.length > 1 && Math.max(...prices) / Math.min(...prices) <= 1.01;
+  if (idx < 0 && samePrice) idx = 0;
   if (idx < 0) { console.log(`${m.firestoreId} | bỏ qua: live ${live.priceKrw} không khớp size nào`); continue; }
-  if (idx >= 0) {
-    options[idx].price_krw = Number(live.priceKrw);
-    options[idx].price_vnd = vndFor(live.priceKrw);
-    options[idx].origin_price_krw = Number(live.originPriceKrw) || options[idx].origin_price_krw || null;
-    options[idx].is_sold_out = Boolean(live.soldOut);
-    options[idx].isSoldOut = Boolean(live.soldOut);
-    options[idx].synced_at = new Date().toISOString();
-    options[idx].match_type = 'mall_live';
+  const targets = samePrice ? options.map((_, i) => i) : [idx];
+  for (const i of targets) {
+    const o = options[i];
+    o.price_krw = Number(live.priceKrw);
+    o.price_vnd = vndFor(live.priceKrw);
+    o.origin_price_krw = Number(live.originPriceKrw) || o.origin_price_krw || null;
+    o.is_sold_out = Boolean(live.soldOut);
+    o.isSoldOut = Boolean(live.soldOut);
+    o.synced_at = new Date().toISOString();
+    o.match_type = 'mall_live';
   }
   const baseKrw = Math.min(...options.map((o) => Number(o.price_krw) || Infinity).filter(Number.isFinite));
   const patch = { options, optionsSyncedAt: new Date().toISOString() };
