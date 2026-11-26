@@ -15,6 +15,7 @@ const require = createRequire(path.resolve('functions/package.json'));
 const admin = require('firebase-admin');
 
 const APPLY = process.argv.includes('--apply');
+const ADD_MISSING = process.argv.includes('--add-missing');
 const LIMIT = Number((process.argv.find((a) => a.startsWith('--limit=')) || '').split('=')[1] || 0);
 const REPORTS = path.resolve('reports');
 
@@ -28,6 +29,8 @@ const rates = ratesDoc.exists ? ratesDoc.data() : {};
 const KRW_RATE = Number(rates?.KRW?.rate) || 19.5;
 const FEE_PCT = Number(rates?.serviceFeePercent ?? 5);
 const vndFor = (krw) => Math.round((Number(krw) * KRW_RATE * (1 + FEE_PCT / 100)) / 1000) * 1000;
+
+const coverRatioPre = (opts, matched) => (opts.length ? matched / opts.length : 0);
 
 const norm = (s) => String(s || '').toLowerCase()
   .replace(/\|\s*올리브영\s*$/, '')
@@ -64,6 +67,7 @@ productsSnap.forEach((d) => {
 console.log(`products: ${targets.length} SKU có options để đối chiếu`);
 
 const samples = [];
+const addedSamples = [];
 const stats = { sku: 0, optTotal: 0, byName: 0, byFuzzy: 0, byPrice: 0, unmatched: 0, changed: 0, soldOutChanged: 0 };
 const mismatches = [];
 const updates = [];
@@ -121,6 +125,35 @@ for (const t of targets) {
     Object.assign(o, patch);
   }
 
+  // Thêm phân loại có trên OY nhưng catalog chưa có (chỉ khi --add-missing)
+  if (ADD_MISSING && coverRatioPre(next, matchedHere) < 1) {
+    const dbNames = new Set(next.map((o) => norm(o.name_kr || o.name || o.name_vi)));
+    for (const x of liveOpts) {
+      if (next.length >= 80) break;
+      const n = norm(x.n);
+      if (!n || dbNames.has(n)) continue;
+      next.push({
+        id: `opt_${t.data.goodsNo}_oy_${x.o || n.slice(0, 8)}`,
+        name: x.n,
+        name_vi: x.n,
+        name_kr: x.n,
+        price_krw: Number(x.p),
+        price_vnd: vndFor(x.p),
+        origin_price_krw: Number(x.op) || null,
+        isSoldOut: Boolean(x.s),
+        is_sold_out: Boolean(x.s),
+        imageUrl: (next[0] && next[0].imageUrl) || `/products/${t.data.goodsNo}.jpg`,
+        image_url: (next[0] && (next[0].image_url || next[0].imageUrl)) || `/products/${t.data.goodsNo}.jpg`,
+        live_option_no: String(x.o || ''),
+        match_type: 'added_from_oy',
+        synced_at: new Date().toISOString(),
+        added_from_oy: true,
+      });
+      dbNames.add(n);
+      if (addedSamples.length < 8) addedSamples.push([t.data.goodsNo, x.n.slice(0, 40), x.p, Boolean(x.s)]);
+    }
+  }
+
   const coverRatio = next.length ? matchedHere / next.length : 0;
   if (coverRatio >= 0.5) {
     for (const o of next) {
@@ -152,6 +185,7 @@ for (const u of updates) {
   if (r === 1) hist.full++; else if (r >= 0.5) hist.high++; else if (r > 0) hist.low++; else hist.none++;
 }
 console.log('coverage histogram:', JSON.stringify(hist));
+console.log('added samples:', JSON.stringify(addedSamples));
 console.log('fuzzy samples:', JSON.stringify(samples));
 console.log(`SKU lệch một phần: ${mismatches.length}`);
 fs.mkdirSync(REPORTS, { recursive: true });
