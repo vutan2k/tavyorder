@@ -81,19 +81,43 @@ export async function getLivePrice(product, { force = false } = {}) {
   const q = entry.source === 'oy'
     ? `goodsNo=${encodeURIComponent(entry.goodsNo)}`
     : `url=${encodeURIComponent(entry.url)}`;
-  const d = await apiGet(`/price?${q}${force ? '&force=1' : ''}`);
-
-  if (!d?.ok) {
-    return { ok: false, error: d?.error || 'price_unavailable' };
+  try {
+    const d = await apiGet(`/price?${q}${force ? '&force=1' : ''}`);
+    if (!d?.ok) return { ok: false, error: d?.error || 'price_unavailable' };
+    return {
+      ok: true,
+      won: d.salePrice ?? d.priceKrw,
+      originWon: d.originPrice || d.originPriceKrw || null,
+      soldOut: Boolean(d.soldOut),
+      ageSec: d.ageSec || 0,
+      source: 'api',
+    };
+  } catch (e) {
+    // Dự phòng: price-api/tunnel chết → đọc bản mirror trong Firestore
+    const fb = await readPriceMirror(key);
+    if (fb) return fb;
+    throw e;
   }
-  return {
-    ok: true,
-    won: d.salePrice ?? d.priceKrw,
-    originWon: d.originPrice || d.originPriceKrw || null,
-    soldOut: Boolean(d.soldOut),
-    ageSec: d.ageSec || 0,
-    source: 'api',
-  };
+}
+
+// Mirror do Mac ghi mỗi lượt sweep: price_cache/{encodeURIComponent(key)}
+async function readPriceMirror(key) {
+  try {
+    const snap = await getDoc(doc(db, 'price_cache', encodeURIComponent(key)));
+    if (!snap.exists()) return null;
+    const d = snap.data();
+    if (!d?.ok) return null;
+    return {
+      ok: true,
+      won: d.salePrice ?? d.priceKrw,
+      originWon: d.originPrice ?? d.originPriceKrw ?? null,
+      soldOut: Boolean(d.soldOut),
+      ageSec: d.updatedAt ? Math.round((Date.now() - Number(d.updatedAt)) / 1000) : null,
+      source: 'mirror',
+    };
+  } catch {
+    return null;
+  }
 }
 
 export async function refreshBatch() {

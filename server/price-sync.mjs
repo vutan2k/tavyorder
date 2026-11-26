@@ -1,56 +1,67 @@
 /**
- * TAVY KOREA — Price Sync Worker (phương án A)
- * Quét tuần tự 150 SKU, ghi cache qua price-api, nghỉ tới khi cache hết hạn rồi quét lại.
+ * TAVY KOREA — Price Sync Worker
+ *  - OY:  đẩy danh sách 166 SKU vào /refresh-oy (worker 1 session trong price-api, ưu tiên khách).
+ *  - Mall: cào 46 SKU qua /price?force=1 (Playwright), mỗi 60 phút.
  *
  *   node server/price-sync.mjs            # chạy liên tục
- *   node server/price-sync.mjs --once     # quét 1 lượt
- *   node server/price-sync.mjs --only=mall|oy
+ *   node server/price-sync.mjs --once     # 1 lượt cả hai
+ *   node server/price-sync.mjs --only=oy|mall
  */
 import fs from 'node:fs';
 
 const API = process.env.PRICE_API || 'http://127.0.0.1:8787';
 const MANIFEST = JSON.parse(fs.readFileSync(new URL('./catalog-150.json', import.meta.url), 'utf8'));
-const TTL_MS = Number(process.env.PRICE_CACHE_TTL_MS || 15 * 60 * 1000);
+const OY_INTERVAL_MS = Number(process.env.OY_SWEEP_INTERVAL_MS || 20 * 60 * 1000);
+const MALL_INTERVAL_MS = Number(process.env.MALL_SWEEP_INTERVAL_MS || 60 * 60 * 1000);
 const args = process.argv.slice(2);
 const ONCE = args.includes('--once');
 const ONLY = (args.find((a) => a.startsWith('--only=')) || '').split('=')[1];
 
-async function hit(item) {
-  const q = item.source === 'oy'
-    ? `goodsNo=${encodeURIComponent(item.goodsNo)}`
-    : `url=${encodeURIComponent(item.url)}`;
+const oySkus = MANIFEST.filter((x) => x.source === 'oy' && x.goodsNo).map((x) => x.goodsNo);
+const mallItems = MANIFEST.filter((x) => x.source === 'mall' && x.url);
+
+const log = (...a) => console.log(`[${new Date().toISOString().slice(11, 19)}]`, ...a);
+
+async function sweepOY() {
   const t0 = Date.now();
-  try {
-    const r = await fetch(`${API}/price?${q}&force=1`, { signal: AbortSignal.timeout(60000) });
-    const d = await r.json();
-    return { ...d, wallMs: Date.now() - t0 };
-  } catch (e) {
-    return { ok: false, error: String(e).slice(0, 120), wallMs: Date.now() - t0 };
-  }
+  const r = await fetch(`${API}/refresh-oy`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ goodsNo: oySkus }),
+    signal: AbortSignal.timeout(20000),
+  });
+  const d = await r.json();
+  log(`OY queued=${d.queued ?? 0}/${oySkus.length} in ${Math.round((Date.now() - t0) / 1000)}s`);
+  return d;
 }
 
-async function sweep() {
+async function sweepMall() {
   const t0 = Date.now();
-  const stats = { oy: [0, 0], mall: [0, 0], skipped: 0 };
-  const ONLY_SET = ONLY ? ONLY.split(',') : ['mall']; // mặc định chỉ sweep mall; OY cào on-demand vì rate limit
-  const items = MANIFEST.filter((x) => x.source !== 'none' && ONLY_SET.includes(x.source));
-  for (const item of items) {
-    const r = await hit(item);
-    const bucket = stats[item.source];
-    bucket[r.ok ? 0 : 1]++;
-    console.log(`${r.ok ? 'OK ' : 'ERR'} ${item.source} ${item.firestoreId} ${item.brand} ${r.ok ? (r.salePrice || r.priceKrw) : r.error} ${r.wallMs}ms`);
+  let ok = 0, err = 0;
+  for (const item of mallItems) {
+    try {
+      const r = await fetch(`${API}/price?url=${encodeURIComponent(item.url)}&force=1`, { signal: AbortSignal.timeout(90000) });
+      const d = await r.json();
+      if (d.ok) ok++; else { err++; log(`ERR mall ${item.firestoreId} ${d.error || ''}`); }
+    } catch (e) {
+      err++; log(`ERR mall ${item.firestoreId} ${String(e).slice(0, 80)}`);
+    }
   }
-  const sec = Math.round((Date.now() - t0) / 1000);
-  console.log(`[sweep] done in ${sec}s | oy ok=${stats.oy[0]} err=${stats.oy[1]} | mall ok=${stats.mall[0]} err=${stats.mall[1]}`);
-  return sec;
+  log(`mall done in ${Math.round((Date.now() - t0) / 1000)}s | ok=${ok} err=${err}`);
+  return { ok, err };
+}
+
+async function loop(name, fn, intervalMs) {
+  for (;;) {
+    try { await fn(); } catch (e) { log(`${name} sweep failed: ${String(e).slice(0, 120)}`); }
+    if (ONCE) return;
+    log(`${name} next in ${Math.round(intervalMs / 60000)}m`);
+    await new Promise((r) => setTimeout(r, intervalMs));
+  }
 }
 
 (async () => {
-  do {
-    const sec = await sweep();
-    if (ONCE) break;
-    const wait = Math.max(30000, TTL_MS - sec * 1000);
-    console.log(`[sweep] next in ${Math.round(wait / 1000)}s`);
-    await new Promise((r) => setTimeout(r, wait));
-  } while (true);
+  if (ONLY === 'oy') return loop('oy', sweepOY, OY_INTERVAL_MS);
+  if (ONLY === 'mall') return loop('mall', sweepMall, MALL_INTERVAL_MS);
+  await Promise.all([loop('oy', sweepOY, OY_INTERVAL_MS), loop('mall', sweepMall, MALL_INTERVAL_MS)]);
 })();

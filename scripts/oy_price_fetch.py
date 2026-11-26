@@ -51,19 +51,22 @@ def parse(html):
     return sale_price, origin_price, sold_out, title_txt
 
 
-def fetch(goods_no: str) -> dict:
+def fetch(goods_no: str, session=None, warmup=True, retry_429=True) -> dict:
     t0 = time.time()
     url = BASE + goods_no
-    s = requests.Session(impersonate="chrome124")
-    had_cookie = load_cookies(s)
+    own = session is None
+    s = session or requests.Session(impersonate="chrome124")
+    # KHÔNG nạp lại cookie cũ: cookie jar lưu từ session trước bị Akamai đánh dấu → 429
+    # (đo 26/11/2026: fresh session 200, saved-cookie session 429 cùng thời điểm).
+    had_cookie = False
     try:
-        if not had_cookie:
+        if warmup and (own and not had_cookie):
             s.get(WARMUP_URL, timeout=12, headers=HDR)
-        r = s.get(url, timeout=12, headers=HDR)
-        if r.status_code == 429:
-            s.get(WARMUP_URL, timeout=12, headers=HDR)
-            time.sleep(1.5)
-            r = s.get(url, timeout=12, headers=HDR)
+        r = s.get(url, timeout=15, headers=HDR)
+        if r.status_code == 429 and retry_429:
+            # 429 thường do session lạnh; giữ session và nghỉ dài thay vì bắn tiếp.
+            time.sleep(8)
+            r = s.get(url, timeout=15, headers=HDR)
     except Exception as e:
         return {"ok": False, "error": str(e)[:120], "goodsNo": goods_no}
 
@@ -73,11 +76,13 @@ def fetch(goods_no: str) -> dict:
     save_cookies(s)
     sale_price, origin_price, sold_out, title = parse(r.text)
     if sale_price is None:
+        discontinued = ("상품을 찾을 수 없어요" in r.text) or ("판매종료 또는 중지" in r.text)
         return {
             "ok": False,
-            "error": "sold_out" if sold_out else "price_not_found",
+            "error": "discontinued" if discontinued else ("sold_out" if sold_out else "price_not_found"),
+            "discontinued": discontinued,
             "goodsNo": goods_no,
-            "soldOut": sold_out,
+            "soldOut": sold_out or discontinued,
             "ms": int((time.time() - t0) * 1000),
             "url": url,
         }
@@ -95,6 +100,39 @@ def fetch(goods_no: str) -> dict:
     }
 
 
+def batch(gap_ms: int = 2000):
+    """Chế độ chạy dài: giữ 1 session ấm, đọc goodsNo từng dòng stdin, in JSON từng dòng stdout.
+
+    Session mới cho mỗi SKU là nguyên nhân 429 (Akamai) — dùng chung 1 session với gap 2s
+    thì 40/40 SKU OK (đo 26/11/2026). 429 giữa chừng thì nghỉ 60s rồi tiếp.
+    """
+    s = requests.Session(impersonate="chrome124")
+    try:
+        s.get(WARMUP_URL, timeout=15, headers=HDR)
+    except Exception:
+        pass
+    gap = max(200, gap_ms) / 1000.0
+    for line in sys.stdin:
+        g = line.strip()
+        if not g:
+            continue
+        t0 = time.time()
+        out = fetch(g, session=s, warmup=False, retry_429=False)
+        if out.get("status") == 429:
+            time.sleep(60)
+            out = fetch(g, session=s, warmup=False, retry_429=False)
+        if out.get("status") == 429:
+            out = {"ok": False, "error": "rate_limited", "status": 429, "goodsNo": g}
+        out.setdefault("goodsNo", g)
+        out["batchMs"] = int((time.time() - t0) * 1000)
+        sys.stdout.write(json.dumps(out, ensure_ascii=False) + "\n")
+        sys.stdout.flush()
+        time.sleep(gap)
+
+
 if __name__ == "__main__":
-    out = fetch(sys.argv[1]) if len(sys.argv) > 1 else {"ok": False, "error": "goodsNo required"}
-    print(json.dumps(out, ensure_ascii=False))
+    if "--batch" in sys.argv:
+        batch(int(os.environ.get("OY_GAP_MS", "2000")))
+    else:
+        out = fetch(sys.argv[1]) if len(sys.argv) > 1 else {"ok": False, "error": "goodsNo required"}
+        print(json.dumps(out, ensure_ascii=False))

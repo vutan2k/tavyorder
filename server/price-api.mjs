@@ -8,7 +8,8 @@
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
-import { fetchOY, fetchMall, oyStats, closeBrowser } from './lib/scrapers.mjs';
+import { fetchOY, fetchMall, oyStats, oyWorkerInfo, closeBrowser, closeOyWorker } from './lib/scrapers.mjs';
+import { mirrorPrices } from './lib/mirror.mjs';
 
 const PORT = Number(process.env.PRICE_API_PORT || 8787);
 const CACHE_TTL_MS = Number(process.env.PRICE_CACHE_TTL_MS || 15 * 60 * 1000);
@@ -100,8 +101,37 @@ function fresh(entry) {
   return entry && Date.now() - entry.at < CACHE_TTL_MS;
 }
 
-async function liveFetch(item) {
-  return item.source === 'oy' ? fetchOY(item.goodsNo) : fetchMall(item.url);
+async function liveFetch(item, { priority = 1 } = {}) {
+  return item.source === 'oy' ? fetchOY(item.goodsNo, { priority }) : fetchMall(item.url);
+}
+
+// Refresh nền, gộp request trùng key (single-flight). Không bao giờ làm mất giá tốt đang có.
+const refreshing = new Map();
+function refreshInBackground(key, item) {
+  if (refreshing.has(key)) return refreshing.get(key);
+  const p = (async () => {
+    const data = await liveFetch(item);
+    if (data?.ok) {
+      cache.set(key, { at: Date.now(), data });
+      saveCache();
+      mirrorPrices([{ key, data }]).catch(() => {});
+    } else if (data?.discontinued) {
+      // SP ngừng bán: ghi tombstone để web không hiện giá cũ
+      cache.set(key, { at: Date.now(), data: { ...data, ok: false, error: 'discontinued' } });
+      saveCache();
+      mirrorPrices([{ key, data: { ...data, ok: false, error: 'discontinued' } }]).catch(() => {});
+    } else if (data?.status === 429) {
+      console.warn(`[price-api] refresh 429 ${key}`);
+    }
+    return data;
+  })().catch((e) => ({ ok: false, error: String(e).slice(0, 120) })).finally(() => refreshing.delete(key));
+  refreshing.set(key, p);
+  return p;
+}
+
+function withMeta(entry, extra = {}) {
+  const ageSec = Math.round((Date.now() - entry.at) / 1000);
+  return { ...entry.data, cached: true, ageSec, cachedAt: new Date(entry.at).toISOString(), ...extra };
 }
 
 function send(res, code, obj) {
@@ -130,7 +160,8 @@ const server = http.createServer(async (req, res) => {
         newestCacheAgeSec: cache.size
           ? Math.round((Date.now() - Math.max(...[...cache.values()].map((v) => v.at))) / 1000)
           : null,
-        cacheTtlSec: CACHE_TTL_MS / 1000, oy: oyStats, uptime: Math.round(process.uptime()),
+        cacheTtlSec: CACHE_TTL_MS / 1000, oy: oyStats, oyWorker: oyWorkerInfo(),
+        uptime: Math.round(process.uptime()),
       });
     }
 
@@ -141,7 +172,7 @@ const server = http.createServer(async (req, res) => {
       return send(res, 200, { ok: true, ttlSec: CACHE_TTL_MS / 1000, items });
     }
 
-    // Một SKU: trả cache nếu còn hạn, hết hạn thì cào mới
+    // Một SKU: cache tươi → trả ngay; cache cũ → trả ngay (stale) + refresh nền; chưa có → cào mới
     if (u.pathname === '/price') {
       const goodsNo = u.searchParams.get('goodsNo');
       const url = u.searchParams.get('url');
@@ -150,12 +181,64 @@ const server = http.createServer(async (req, res) => {
       if (!item) return send(res, 400, { ok: false, error: 'goodsNo or url required' });
       const key = keyFor(item);
       const hit = cache.get(key);
-      if (fresh(hit) && !u.searchParams.get('force')) {
-        return send(res, 200, { ...hit.data, cached: true, ageSec: Math.round((Date.now() - hit.at) / 1000) });
+      const force = Boolean(u.searchParams.get('force'));
+
+      if (hit && !force) {
+        if (fresh(hit)) return send(res, 200, withMeta(hit));
+        refreshInBackground(key, item);
+        return send(res, 200, withMeta(hit, { stale: true, refreshing: true }));
       }
-      const data = await liveFetch(item);
-      if (data.ok) { cache.set(key, { at: Date.now(), data }); saveCache(); }
-      return send(res, 200, data);
+
+      const data = await refreshInBackground(key, item);
+      if (data?.ok) return send(res, 200, { ...data, cached: false, ageSec: 0 });
+      if (data?.discontinued) return send(res, 200, { ...data, cached: false, ageSec: 0 });
+      if (hit) return send(res, 200, withMeta(hit, { stale: true, liveError: data?.error || 'unavailable' }));
+      return send(res, 200, data || { ok: false, error: 'unavailable' });
+    }
+
+    // Sweep đẩy giá vào cache (loopback only) — tránh để sweep chiếm session OY của khách
+    if (u.pathname === '/ingest' && req.method === 'POST') {
+      if (!isLoopback) return send(res, 403, { ok: false, error: 'loopback_only' });
+      let body = '';
+      for await (const chunk of req) body += chunk;
+      const items = (JSON.parse(body || '{}').items || []).slice(0, 500);
+      const written = [];
+      for (const it of items) {
+        if (!it?.key) continue;
+        const data = it.data || it;
+        if (!data?.ok) continue;
+        cache.set(it.key, { at: Number(it.at) || Date.now(), data });
+        written.push({ key: it.key, data });
+      }
+      if (written.length) { saveCache(); mirrorPrices(written).catch(() => {}); }
+      return send(res, 200, { ok: true, ingested: written.length, cacheSize: cache.size });
+    }
+
+    // Sweep OY chạy trong chính worker của API (1 session, ưu tiên khách) — loopback only
+    if (u.pathname === '/refresh-oy' && req.method === 'POST') {
+      if (!isLoopback) return send(res, 403, { ok: false, error: 'loopback_only' });
+      let body = '';
+      for await (const chunk of req) body += chunk;
+      const list = [...new Set((JSON.parse(body || '{}').goodsNo || []).filter(Boolean))].slice(0, 400);
+      if (!list.length) return send(res, 400, { ok: false, error: 'goodsNo required' });
+      (async () => {
+        const t0 = Date.now();
+        const done = []; let ok = 0, rl = 0;
+        for (const g of list) {
+          const d = await fetchOY(g, { priority: 0 });
+          if (d.ok || d.discontinued) {
+            const key = `oy:${g}`;
+            const val = d.ok ? d : { ...d, ok: false, error: 'discontinued' };
+            cache.set(key, { at: Date.now(), data: val });
+            done.push({ key, data: val });
+            if (d.ok) ok++;
+            if (done.length >= 25) { saveCache(); mirrorPrices(done.splice(0)).catch(() => {}); }
+          } else if (d.status === 429) rl++;
+        }
+        if (done.length) { saveCache(); mirrorPrices(done).catch(() => {}); }
+        console.log(`[refresh-oy] ${ok}/${list.length} ok, 429=${rl}, ${Math.round((Date.now() - t0) / 1000)}s`);
+      })().catch((e) => console.warn('[refresh-oy]', String(e).slice(0, 120)));
+      return send(res, 200, { ok: true, queued: list.length });
     }
 
     // Gate 2: batch verify, KHÔNG cache
@@ -202,5 +285,5 @@ const server = http.createServer(async (req, res) => {
 
 server.listen(PORT, '127.0.0.1', () => console.log(`[price-api] http://127.0.0.1:${PORT} (ttl ${CACHE_TTL_MS / 1000}s)`));
 
-process.on('SIGTERM', async () => { await closeBrowser(); process.exit(0); });
-process.on('SIGINT', async () => { await closeBrowser(); process.exit(0); });
+process.on('SIGTERM', async () => { closeOyWorker(); await closeBrowser(); process.exit(0); });
+process.on('SIGINT', async () => { closeOyWorker(); await closeBrowser(); process.exit(0); });

@@ -1,7 +1,7 @@
 /**
  * Scraper lib dùng chung cho price-api và price-sync.
- * OY: curl_cffi (spawn python) — bị Akamai rate limit, cần throttle + backoff.
- * Mall: Playwright Chromium — client-side render, ~4s/trang.
+ * OY: curl_cffi — 1 worker Python giữ session ấm (spawn mỗi SKU = 429), gap 2s, hàng đợi ưu tiên.
+ * Mall: Playwright Chromium — client-side render, ~4s/trang. Giá đọc từ .pd-price__info--number.
  */
 import { spawn } from 'node:child_process';
 import { chromium } from 'playwright';
@@ -10,53 +10,115 @@ const OY_SCRIPT = new URL('../../scripts/oy_price_fetch.py', import.meta.url).pa
 export const CHROME_PATH = '/Users/tan/Library/Caches/ms-playwright/chromium-1223/chrome-mac-x64/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing';
 
 // ---------- OY ----------
-const OY_MIN_GAP_MS = Number(process.env.OY_MIN_GAP_MS || 9000);
-let oyChain = Promise.resolve();
-let oyLastAt = 0;
-export let oyStats = { requests: 0, ok: 0, rateLimited: 0, lastStatus: null };
+const OY_GAP_MS = Number(process.env.OY_GAP_MS || 2000);
+const OY_REQ_TIMEOUT_MS = Number(process.env.OY_REQ_TIMEOUT_MS || 180000);
+let oyWorker = null;
+let oyCurrent = null;
+let oySeq = 0;
+const oyQueue = [];
+export let oyStats = { requests: 0, ok: 0, rateLimited: 0, lastStatus: null, restarts: 0 };
 
-function oyThrottle(fn) {
-  const run = async () => {
-    const wait = Math.max(0, oyLastAt + OY_MIN_GAP_MS - Date.now());
-    if (wait) await new Promise((r) => setTimeout(r, wait));
-    oyLastAt = Date.now();
-    return fn();
-  };
-  const p = oyChain.then(run, run);
-  oyChain = p.catch(() => {});
-  return p;
+function killWorker(reason) {
+  const st = oyWorker;
+  oyWorker = null;
+  if (!st) return;
+  st.dead = true;
+  try { st.child.kill('SIGKILL'); } catch {}
+  if (oyCurrent) {
+    const job = oyCurrent; oyCurrent = null;
+    clearTimeout(job.timer);
+    job.resolve({ ok: false, error: reason, goodsNo: job.goodsNo });
+  }
 }
 
-function fetchOYOnce(goodsNo) {
+function onLine(line) {
+  const job = oyCurrent;
+  oyCurrent = null;
+  if (!job) return;
+  clearTimeout(job.timer);
+  let data;
+  try { data = JSON.parse(line); } catch { data = { ok: false, error: 'bad_json' }; }
+  job.resolve(data);
+  pump();
+}
+
+function startOyWorker() {
+  const child = spawn('python3', [OY_SCRIPT, '--batch'], {
+    env: { ...process.env, PYTHONPATH: '', OY_GAP_MS: String(OY_GAP_MS) },
+    stdio: ['pipe', 'pipe', 'pipe'],
+  });
+  const st = { child, buf: '', dead: false, tail: '' };
+  child.stdout.on('data', (c) => {
+    st.buf += c.toString();
+    let i;
+    while ((i = st.buf.indexOf('\n')) >= 0) {
+      const line = st.buf.slice(0, i).trim();
+      st.buf = st.buf.slice(i + 1);
+      if (line) onLine(line);
+    }
+  });
+  child.stderr.on('data', (c) => { st.tail = (st.tail + c.toString()).slice(-400); });
+  const die = () => {
+    if (st.dead) return;
+    st.dead = true;
+    if (oyWorker === st) oyWorker = null;
+    oyStats.restarts++;
+    if (oyCurrent) {
+      const job = oyCurrent; oyCurrent = null;
+      clearTimeout(job.timer);
+      job.resolve({ ok: false, error: 'worker_exit', goodsNo: job.goodsNo });
+      pump();
+    }
+  };
+  child.on('exit', die);
+  child.on('error', die);
+  return st;
+}
+
+function pump() {
+  if (oyCurrent || !oyQueue.length) return;
+  if (!oyWorker || oyWorker.dead) oyWorker = startOyWorker();
+  // ưu tiên khách (prio 1) trước sweep (prio 0), FIFO trong cùng mức
+  oyQueue.sort((a, b) => (b.prio - a.prio) || (a.seq - b.seq));
+  const job = oyQueue.shift();
+  oyCurrent = job;
+  job.timer = setTimeout(() => {
+    console.warn(`[oy] timeout ${job.goodsNo} → restart worker`);
+    killWorker('timeout');
+    pump();
+  }, OY_REQ_TIMEOUT_MS);
+  try { oyWorker.child.stdin.write(`${job.goodsNo}\n`); }
+  catch {
+    clearTimeout(job.timer);
+    oyCurrent = null;
+    job.resolve({ ok: false, error: 'stdin_closed', goodsNo: job.goodsNo });
+    pump();
+  }
+}
+
+export function fetchOY(goodsNo, { priority = 0 } = {}) {
   return new Promise((resolve) => {
-    const child = spawn('python3', [OY_SCRIPT, goodsNo], { env: { ...process.env, PYTHONPATH: '' } });
-    let out = '', err = '';
-    const timer = setTimeout(() => { child.kill('SIGKILL'); resolve({ ok: false, error: 'timeout', goodsNo }); }, 15000);
-    child.stdout.on('data', (c) => (out += c));
-    child.stderr.on('data', (c) => (err += c));
-    child.on('close', (code) => {
-      clearTimeout(timer);
-      if (code !== 0) return resolve({ ok: false, error: err.slice(0, 150) || `exit ${code}`, goodsNo });
-      try { resolve(JSON.parse(out)); } catch { resolve({ ok: false, error: 'bad json', goodsNo }); }
-    });
+    oyQueue.push({ goodsNo, resolve, prio: priority, seq: oySeq++, timer: null });
+    pump();
+  }).then((r) => {
+    oyStats.requests++;
+    oyStats.lastStatus = r.status ?? null;
+    if (r.ok) oyStats.ok++;
+    if (r.status === 429 || r.error === 'rate_limited') oyStats.rateLimited++;
+    return { ...r, goodsNo };
   });
 }
 
-export async function fetchOY(goodsNo) {
-  let last;
-  for (let attempt = 0; attempt < 3; attempt++) {
-    last = await oyThrottle(() => fetchOYOnce(goodsNo));
-    oyStats.requests++;
-    oyStats.lastStatus = last.status ?? null;
-    if (last.ok) { oyStats.ok++; return last; }
-    if (last.status === 429) {
-      oyStats.rateLimited++;
-      await new Promise((r) => setTimeout(r, 5000 * (attempt + 1)));
-      continue;
-    }
-    return last;
-  }
-  return { ...last, error: last?.error || 'rate_limited', rateLimited: true };
+export function oyWorkerInfo() {
+  return {
+    alive: Boolean(oyWorker && !oyWorker.dead), pid: oyWorker?.child?.pid ?? null,
+    gapMs: OY_GAP_MS, queue: oyQueue.length, busy: Boolean(oyCurrent), ...oyStats,
+  };
+}
+
+export function closeOyWorker() {
+  oyQueue.length = 0;
+  killWorker('shutdown');
 }
 
 // ---------- Mall ----------
@@ -81,20 +143,25 @@ export async function fetchMall(url) {
     });
     const page = await ctx.newPage();
     await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 30000 });
-    await page.waitForTimeout(1800);
+    await page.waitForTimeout(2500);
     const data = await page.evaluate(() => {
-      const text = document.body.innerText || '';
-      const m = text.match(/최종가\s*([0-9][0-9,]*)\s*원/) || text.match(/판매가\s*([0-9][0-9,]*)\s*원/) || text.match(/([0-9][0-9,]{3,})\s*원/);
+      const block = [...document.querySelectorAll('[class*="pd-price"]')].map((e) => e.innerText || '').join('\n');
+      const body = document.body.innerText || '';
+      // .pd-price__info--number chứa: "할인률\n12%", "판매가\n169,360원", "할인전 가격\n194,000"
+      const sale = block.match(/판매가\s*([0-9][0-9,]*)\s*원?/) || body.match(/판매가\s*([0-9][0-9,]*)\s*원/);
+      const orig = block.match(/할인전\s*가격\s*([0-9][0-9,]*)/) || body.match(/할인전\s*가격\s*([0-9][0-9,]*)/);
       return {
-        price: m ? Number(m[1].replace(/,/g, '')) : null,
+        price: sale ? Number(sale[1].replace(/,/g, '')) : null,
+        originPrice: orig ? Number(orig[1].replace(/,/g, '')) : null,
         title: (document.title || '').replace(/\s*:\s*롯데ON$/, '').slice(0, 90),
-        soldOut: /일시품절|SOLD\s*OUT/i.test(text.slice(0, 3000)),
+        soldOut: /일시품절|품절|SOLD\s*OUT/i.test(block.slice(0, 400)) || /일시품절|SOLD\s*OUT/i.test(body.slice(0, 3000)),
       };
     });
     const ok = data.price != null;
     return {
-      ok, source: 'lotteon', priceKrw: data.price, soldOut: ok ? data.soldOut : false,
-      title: data.title, url, ms: Date.now() - t0, ...(ok ? {} : { error: 'price_not_found' }),
+      ok, source: 'lotteon', priceKrw: data.price, originPriceKrw: data.originPrice,
+      soldOut: ok ? data.soldOut : false, title: data.title, url, ms: Date.now() - t0,
+      ...(ok ? {} : { error: 'price_not_found' }),
     };
   } catch (e) {
     return { ok: false, error: String(e).slice(0, 150), url, ms: Date.now() - t0 };

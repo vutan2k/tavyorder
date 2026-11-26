@@ -73,6 +73,12 @@ service cloud.firestore {
       allow write: if isAdmin();
     }
 
+    // 3b. Price cache mirror — web vẫn có giá khi price-api/tunnel chết (ghi bằng service account)
+    match /price_cache/{docId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
     // 4. System Config (Exchange rates, shipping fees — block public read of telegram_bot secret)
     match /system_config/{configId} {
       allow read: if configId != "telegram_bot" || isAdmin();
