@@ -10,6 +10,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fetchOY, fetchMall, oyStats, oyWorkerInfo, closeBrowser, closeOyWorker } from './lib/scrapers.mjs';
 import { mirrorPrices } from './lib/mirror.mjs';
+import { syncProductFromLive } from './lib/catalog-sync.mjs';
 
 const PORT = Number(process.env.PRICE_API_PORT || 8787);
 const CACHE_TTL_MS = Number(process.env.PRICE_CACHE_TTL_MS || 15 * 60 * 1000);
@@ -115,6 +116,8 @@ function refreshInBackground(key, item) {
       cache.set(key, { at: Date.now(), data });
       saveCache();
       mirrorPrices([{ key, data }]).catch(() => {});
+      // giá vừa cào -> đẩy ngay vào products để list/card/giỏ không chờ job 30'
+      syncProductFromLive(key, data).catch(() => {});
     } else if (data?.discontinued) {
       // SP ngừng bán: ghi tombstone để web không hiện giá cũ
       cache.set(key, { at: Date.now(), data: { ...data, ok: false, error: 'discontinued' } });

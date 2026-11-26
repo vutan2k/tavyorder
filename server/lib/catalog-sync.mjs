@@ -1,0 +1,164 @@
+/**
+ * Đồng bộ giá vừa cào được vào `products` (giá list/card/giỏ đọc field cấp sản phẩm).
+ * Gọi ngay sau mỗi lần refresh giá OY, không chờ job 30 phút.
+ */
+import { createRequire } from 'node:module';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+
+const ROOT = new URL('../../', import.meta.url).pathname;
+const SA_PATH = process.env.GOOGLE_APPLICATION_CREDENTIALS
+  || path.join(os.homedir(), '.tavy_secrets/tavyorder-b468df3c9f69.json');
+
+let db = null;
+let initFailed = false;
+const lastSync = new Map();     // goodsNo -> ts
+const lastSeen = new Map();     // goodsNo -> hash giá, tránh ghi lặp
+let queue = Promise.resolve();
+
+export const normOpt = (s) => String(s || '').toLowerCase()
+  .replace(/\|\s*oliveyoung\s*$/, '')
+  .replace(/\|\s*올리브영\s*$/, '')
+  .replace(/^(?:\[[^\]]{1,24}\]\s*)+/, '')
+  .replace(/[\s[\](){}·,_\-/＋+]/g, '');
+
+function init() {
+  if (db || initFailed) return db;
+  try {
+    if (!fs.existsSync(SA_PATH)) throw new Error(`missing_sa:${SA_PATH}`);
+    const require = createRequire(path.join(ROOT, 'functions', 'package.json'));
+    const admin = require('firebase-admin');
+    if (!admin.apps.length) {
+      admin.initializeApp({ credential: admin.credential.cert(JSON.parse(fs.readFileSync(SA_PATH, 'utf8'))) });
+    }
+    db = admin.firestore();
+    console.log('[catalog-sync] firestore ready');
+  } catch (e) {
+    initFailed = true;
+    console.warn('[catalog-sync] disabled:', String(e.message || e).slice(0, 160));
+  }
+  return db;
+}
+
+let ratesCache = { at: 0, rate: 19.5, fee: 5 };
+async function getRates(store) {
+  if (Date.now() - ratesCache.at < 3600_000) return ratesCache;
+  try {
+    const d = await store.collection('system_config').doc('rates').get();
+    const r = d.exists ? d.data() : {};
+    ratesCache = {
+      at: Date.now(),
+      rate: Number(r?.KRW?.rate) || 19.5,
+      fee: Number(r?.serviceFeePercent ?? 5),
+    };
+  } catch { ratesCache.at = Date.now(); }
+  return ratesCache;
+}
+
+const vndFor = (krw, rates) => Math.round((Number(krw) * rates.rate * (1 + rates.fee / 100)) / 1000) * 1000;
+
+export function mapOptions(dbOptions, liveOptions) {
+  const used = new Set();
+  let matched = 0;
+  const opts = dbOptions.map((o) => ({ ...o }));
+  for (const o of opts) {
+    const key = normOpt(o.name_kr || o.name || o.name_vi);
+    let hit = null, how = null;
+    if (key) {
+      const i = liveOptions.findIndex((x, idx) => !used.has(idx) && normOpt(x.n) === key);
+      if (i >= 0) { hit = liveOptions[i]; how = 'name'; used.add(i); }
+    }
+    if (!hit && key.length >= 4) {
+      const i = liveOptions.findIndex((x, idx) => {
+        if (used.has(idx)) return false;
+        const a = normOpt(x.n);
+        if (a.length < 4) return false;
+        const ratio = Math.min(a.length, key.length) / Math.max(a.length, key.length);
+        return ratio >= 0.5 && (a.includes(key) || key.includes(a));
+      });
+      if (i >= 0) { hit = liveOptions[i]; how = 'fuzzy'; used.add(i); }
+    }
+    if (!hit) continue;
+    matched++;
+    o.price_krw = Number(hit.p);
+    o.origin_price_krw = Number(hit.op) || o.origin_price_krw || null;
+    o.is_sold_out = Boolean(hit.s);
+    o.isSoldOut = Boolean(hit.s);
+    o.price_vnd = vndFor(hit.p, ratesGlobal);
+    o.live_option_no = String(hit.o || '');
+    o.match_type = how;
+    o.live_missing = false;
+    o.synced_at = new Date().toISOString();
+  }
+  const ratio = opts.length ? matched / opts.length : 0;
+  if (ratio >= 0.5) {
+    for (const o of opts) {
+      if (!o.synced_at || o.match_type === undefined) {
+        o.live_missing = true;
+        o.is_sold_out = true;
+        o.isSoldOut = true;
+      }
+    }
+  }
+  return { options: opts, matched };
+}
+
+let ratesGlobal = { rate: 19.5, fee: 5 };
+
+export async function syncProductFromLive(key, data) {
+  if (!key?.startsWith('oy:') || !data?.ok || !Array.isArray(data.options) || !data.options.length) return false;
+  const goodsNo = key.slice(3);
+  if (Date.now() - (lastSync.get(goodsNo) || 0) < 60_000) return false;
+  lastSync.set(goodsNo, Date.now());
+
+  queue = queue.then(async () => {
+    const store = init();
+    if (!store) return false;
+    const rates = await getRates(store);
+    ratesGlobal = rates;
+
+    const ref = store.collection('products').doc(goodsNo);
+    const snap = await ref.get();
+    const p = snap.exists ? snap.data() : null;
+    if (!p) return false;
+    if (p.status === 'archived' || p.isActive === false) return false;
+
+    const liveOpts = data.options.filter((o) => o && o.p > 0);
+    const { options } = mapOptions(Array.isArray(p.options) ? p.options : [], liveOpts);
+
+    const sale = Number(data.salePrice) || Math.min(...liveOpts.map((o) => o.p));
+    const originRaw = Math.max(Number(data.originPrice) || 0, sale);
+    const base = {
+      foreignPrice: sale,
+      price: sale,
+      salePrice: sale,
+      originPrice: originRaw,
+      originalPrice: originRaw,
+      originalPriceWon: originRaw,
+      priceVnd: vndFor(sale, rates),
+      originalPriceVnd: vndFor(originRaw, rates),
+      appliedKrwRate: rates.rate,
+    };
+
+    const sig = JSON.stringify([base.foreignPrice, base.priceVnd, base.originalPriceVnd, options.map((o) => [o.price_krw, o.is_sold_out, o.live_missing ? 1 : 0])]);
+    if (lastSeen.get(goodsNo) === sig) return false;
+    lastSeen.set(goodsNo, sig);
+
+    const patch = {};
+    for (const [k, v] of Object.entries(base)) if (Number(p[k] || 0) !== Number(v)) patch[k] = v;
+    if (JSON.stringify(p.options || []) !== JSON.stringify(options)) patch.options = options;
+    if (!Object.keys(patch).length) return false;
+    patch.optionsSyncedAt = new Date().toISOString();
+    await ref.update(patch);
+    console.log(`[catalog-sync] ${goodsNo} -> ${sale} KRW / ${base.priceVnd} VND`);
+    return true;
+  }).catch((e) => { console.warn('[catalog-sync] failed:', String(e.message || e).slice(0, 160)); return false; });
+
+  return queue;
+}
+
+export async function syncMany(items) {
+  for (const it of items) await syncProductFromLive(it.key, it.data);
+  return true;
+}
