@@ -97,6 +97,7 @@ export default function CartPage() {
 
     return {
       ...item,
+      unavailable: Boolean(matchedOpt && matchedOpt.isAvailable === false),
       options: item.options,
       productOptions: opts.length ? opts : (Array.isArray(item.productOptions) ? item.productOptions : []),
       optionText: optLabel,
@@ -159,6 +160,13 @@ export default function CartPage() {
     const rateLimit = checkOrderRateLimit();
     if (!rateLimit.allowed) {
       setErrorMsg(rateLimit.message);
+      return;
+    }
+
+    // 0.2. Chặn option đã ngừng bán / không có giá kiểm chứng
+    const blocked = cart.filter((it) => resolveCatalogItem(it).unavailable);
+    if (blocked.length) {
+      setErrorMsg(`Có ${blocked.length} sản phẩm đã ngừng bán hoặc không còn giá kiểm chứng. Vui lòng xoá khỏi giỏ trước khi đặt.`);
       return;
     }
 
