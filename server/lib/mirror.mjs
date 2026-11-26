@@ -50,6 +50,7 @@ function toFields(key, d) {
     originPriceKrw: d.originPriceKrw ?? null,
     soldOut: Boolean(d.soldOut),
     title: d.title || null,
+    options: Array.isArray(d.options) ? d.options.slice(0, 200) : null,
     error: d.error || null,
     discontinued: Boolean(d.discontinued),
     updatedAt: Date.now(),

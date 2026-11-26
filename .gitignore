@@ -36,3 +36,5 @@ public/slides/
 __pycache__/
 *.pyc
 public/oliveyoung_ranking
+
+reports/

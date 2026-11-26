@@ -38,6 +38,48 @@ def save_cookies(session):
         pass
 
 
+def extract_options(html):
+    """Bóc mảng `options` nhúng trong RSC payload (Next.js) — mỗi phân loại có giá riêng.
+
+    Trả về [{o: optionNumber, n: optionName, p: finalPrice, op: salePrice, s: soldOut}].
+    """
+    h = html.replace('\\"', '"')
+    i = h.find('"options":[')
+    if i < 0:
+        return []
+    j = h.find('[', i)
+    depth = 0
+    end = -1
+    for k in range(j, min(len(h), j + 4_000_000)):
+        c = h[k]
+        if c == '[':
+            depth += 1
+        elif c == ']':
+            depth -= 1
+            if depth == 0:
+                end = k
+                break
+    if end < 0:
+        return []
+    try:
+        arr = json.loads(h[j:end + 1])
+    except Exception:
+        return []
+    out = []
+    for o in arr:
+        price = o.get("finalPrice") if o.get("finalPrice") is not None else o.get("salePrice")
+        if not price:
+            continue
+        out.append({
+            "o": str(o.get("optionNumber") or ""),
+            "n": (o.get("optionName") or "").strip()[:120],
+            "p": int(price),
+            "op": int(o.get("salePrice") or price),
+            "s": bool(o.get("soldOutFlag")),
+        })
+    return out
+
+
 def parse(html):
     sale = re.search(r'text-product-discount-price[^>]*><span>([0-9,]+)</span>', html)
     orig = re.search(r'text-product-original-price[^>]*><span>([0-9,]+)</span>', html)
@@ -95,6 +137,7 @@ def fetch(goods_no: str, session=None, warmup=True, retry_429=True) -> dict:
         "originPrice": origin_price,
         "soldOut": sold_out,
         "title": title,
+        "options": extract_options(r.text),
         "ms": int((time.time() - t0) * 1000),
         "url": url,
     }

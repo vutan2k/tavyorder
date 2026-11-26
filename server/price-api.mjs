@@ -129,6 +129,12 @@ function refreshInBackground(key, item) {
   return p;
 }
 
+function shape(data, withOptions) {
+  if (withOptions || !data || !data.options) return data;
+  const { options, ...rest } = data;
+  return rest;
+}
+
 function withMeta(entry, extra = {}) {
   const ageSec = Math.round((Date.now() - entry.at) / 1000);
   return { ...entry.data, cached: true, ageSec, cachedAt: new Date(entry.at).toISOString(), ...extra };
@@ -161,6 +167,15 @@ const server = http.createServer(async (req, res) => {
           ? Math.round((Date.now() - Math.max(...[...cache.values()].map((v) => v.at))) / 1000)
           : null,
         cacheTtlSec: CACHE_TTL_MS / 1000, oy: oyStats, oyWorker: oyWorkerInfo(),
+        optionsCoverage: (() => {
+          let manifestOy = null;
+          try {
+            manifestOy = new Set(JSON.parse(fs.readFileSync(MANIFEST_FILE, 'utf8')).filter((x) => x.source === 'oy' && x.goodsNo).map((x) => `oy:${x.goodsNo}`));
+          } catch {}
+          const oy = [...cache.entries()].filter(([k, v]) => k.startsWith('oy:') && !v?.data?.discontinued && (!manifestOy || manifestOy.has(k)));
+          const withOpts = oy.filter(([, v]) => Array.isArray(v?.data?.options) && v.data.options.length > 0);
+          return { oy: oy.length, withOptions: withOpts.length, pct: oy.length ? Math.round((withOpts.length / oy.length) * 100) : 0 };
+        })(),
         uptime: Math.round(process.uptime()),
       });
     }
@@ -182,18 +197,20 @@ const server = http.createServer(async (req, res) => {
       const key = keyFor(item);
       const hit = cache.get(key);
       const force = Boolean(u.searchParams.get('force'));
+      // options chỉ trả khi client hỏi — giữ payload mặc định nhẹ
+      const withOptions = u.searchParams.get('options') === '1' || u.searchParams.get('withOptions') === '1';
 
       if (hit && !force) {
-        if (fresh(hit)) return send(res, 200, withMeta(hit));
+        if (fresh(hit)) return send(res, 200, shape(withMeta(hit), withOptions));
         refreshInBackground(key, item);
-        return send(res, 200, withMeta(hit, { stale: true, refreshing: true }));
+        return send(res, 200, shape(withMeta(hit, { stale: true, refreshing: true }), withOptions));
       }
 
       const data = await refreshInBackground(key, item);
-      if (data?.ok) return send(res, 200, { ...data, cached: false, ageSec: 0 });
-      if (data?.discontinued) return send(res, 200, { ...data, cached: false, ageSec: 0 });
-      if (hit) return send(res, 200, withMeta(hit, { stale: true, liveError: data?.error || 'unavailable' }));
-      return send(res, 200, data || { ok: false, error: 'unavailable' });
+      if (data?.ok) return send(res, 200, shape({ ...data, cached: false, ageSec: 0 }, withOptions));
+      if (data?.discontinued) return send(res, 200, shape({ ...data, cached: false, ageSec: 0 }, withOptions));
+      if (hit) return send(res, 200, shape(withMeta(hit, { stale: true, liveError: data?.error || 'unavailable' }), withOptions));
+      return send(res, 200, shape(data || { ok: false, error: 'unavailable' }, withOptions));
     }
 
     // Sweep đẩy giá vào cache (loopback only) — tránh để sweep chiếm session OY của khách

@@ -70,6 +70,7 @@ export default function useLivePrice(product) {
           originWon: Number(d.originWon) || 0,
           soldOut: Boolean(d.soldOut),
           ageSec: d.ageSec || 0,
+          options: Array.isArray(d.options) ? d.options : [],
         });
       })
       .catch((e) => {

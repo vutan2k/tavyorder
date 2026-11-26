@@ -205,11 +205,38 @@ export default function ProductDetailPage() {
   }, [liveOk, live.won, options]);
 
   const liveAppliesToActive = liveOk && (!hasOptions || liveMatchedOptionIdx === selectedOptionIndex);
-  const effectiveWonPrice = liveAppliesToActive ? Number(live.won) : activeWonPrice;
-  const effectiveOriginalWon = liveAppliesToActive && Number(live.originWon) > 0 ? Number(live.originWon) : activeOriginalWonPrice;
+
+  // Giá theo từng phân loại: khớp tên option live (name_kr) với option trong DB
+  const normOptName = (s) => String(s || '').toLowerCase()
+    .replace(/\|\s*올리브영\s*$/, '')
+    .replace(/^(?:\[[^\]]{1,24}\]\s*)+/, '')
+    .replace(/[\s[\](){}·,_\-/＋+]/g, '');
+  const activeLiveOption = useMemo(() => {
+    if (!liveOk || !hasOptions || !activeOption) return null;
+    const list = Array.isArray(live.options) ? live.options : [];
+    if (!list.length) return null;
+    const key = normOptName(activeOption.name_kr || activeOption.name || activeOption.name_vi);
+    if (!key) return null;
+    return list.find((o) => o && normOptName(o.n) === key) || null;
+  }, [liveOk, hasOptions, activeOption, live.options]);
+  const liveOptionSoldOut = Boolean(activeLiveOption?.s);
+  const liveOptionsByName = useMemo(() => {
+    const map = new Map();
+    for (const o of (Array.isArray(live.options) ? live.options : [])) {
+      if (o?.n) map.set(normOptName(o.n), o);
+    }
+    return map;
+  }, [live.options]);
+
+  const effectiveWonPrice = activeLiveOption && Number(activeLiveOption.p) > 0
+    ? Number(activeLiveOption.p)
+    : (liveAppliesToActive ? Number(live.won) : activeWonPrice);
+  const effectiveOriginalWon = activeLiveOption && Number(activeLiveOption.op) > 0
+    ? Number(activeLiveOption.op)
+    : (liveAppliesToActive && Number(live.originWon) > 0 ? Number(live.originWon) : activeOriginalWonPrice);
   const priceUnavailable = live.status === 'failed';
   const priceMismatch = live.status === 'mismatch';
-  const priceSoldOut = liveOk && Boolean(live.soldOut);
+  const priceSoldOut = activeLiveOption ? liveOptionSoldOut : (liveOk && !hasOptions && Boolean(live.soldOut));
   const isArchivedProduct = product?.status === 'archived' || product?.isActive === false || Boolean(product?.archivedAt);
   const isUnsellableProduct = product?.isSellable === false;
   const priceBlocked = priceUnavailable || priceMismatch;
@@ -679,9 +706,10 @@ export default function ProductDetailPage() {
                 }}>
                   {options.map((opt, oIdx) => {
                     const isSelected = selectedOptionIndex === oIdx;
-                    const isSoldOut = Boolean(opt.is_sold_out || opt.status === 'out_of_stock');
+                    const lvOpt = liveOptionsByName.get(normOptName(opt.name_kr || opt.name || opt.name_vi));
+                    const isSoldOut = Boolean(opt.is_sold_out || opt.status === 'out_of_stock' || lvOpt?.s);
                     const displayName = getOptionDisplayName(opt, oIdx);
-                    const optWon = (liveOk && liveMatchedOptionIdx === oIdx ? Number(live.won) : 0) || Number(opt.price_krw || opt.price || opt.sale_price || activeWonPrice) || 0;
+                    const optWon = (lvOpt && Number(lvOpt.p) > 0 ? Number(lvOpt.p) : (liveOk && liveMatchedOptionIdx === oIdx ? Number(live.won) : 0)) || Number(opt.price_krw || opt.price || opt.sale_price || activeWonPrice) || 0;
                     const optVnd = Math.round(optWon * effectiveKrwRate);
                     const optDiscount = opt.discount_rate || (opt.discount_percent ? `${opt.discount_percent}%` : null);
                     const optImg = opt.image_url ? getHighResUrl(opt.image_url) : null;

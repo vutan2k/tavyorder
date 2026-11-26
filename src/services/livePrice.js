@@ -82,7 +82,7 @@ export async function getLivePrice(product, { force = false } = {}) {
     ? `goodsNo=${encodeURIComponent(entry.goodsNo)}`
     : `url=${encodeURIComponent(entry.url)}`;
   try {
-    const d = await apiGet(`/price?${q}${force ? '&force=1' : ''}`);
+    const d = await apiGet(`/price?${q}&options=1${force ? '&force=1' : ''}`);
     if (!d?.ok) return { ok: false, error: d?.error || 'price_unavailable' };
     return {
       ok: true,
@@ -90,6 +90,7 @@ export async function getLivePrice(product, { force = false } = {}) {
       originWon: d.originPrice || d.originPriceKrw || null,
       soldOut: Boolean(d.soldOut),
       ageSec: d.ageSec || 0,
+      options: Array.isArray(d.options) ? d.options : [],
       source: 'api',
     };
   } catch (e) {
@@ -113,6 +114,7 @@ async function readPriceMirror(key) {
       originWon: d.originPrice ?? d.originPriceKrw ?? null,
       soldOut: Boolean(d.soldOut),
       ageSec: d.updatedAt ? Math.round((Date.now() - Number(d.updatedAt)) / 1000) : null,
+      options: Array.isArray(d.options) ? d.options : [],
       source: 'mirror',
     };
   } catch {
