@@ -13,7 +13,7 @@ import { mirrorPrices } from './lib/mirror.mjs';
 import { syncProductFromLive } from './lib/catalog-sync.mjs';
 
 const PORT = Number(process.env.PRICE_API_PORT || 8787);
-const CACHE_TTL_MS = Number(process.env.PRICE_CACHE_TTL_MS || 15 * 60 * 1000);
+const CACHE_TTL_MS = Number(process.env.PRICE_CACHE_TTL_MS || 3 * 60 * 60 * 1000); // 3 giờ: khách tiếp theo dùng cache
 const CACHE_FILE = path.resolve('server/price-cache.json');
 const MANIFEST_FILE = path.resolve('server/catalog-150.json');
 

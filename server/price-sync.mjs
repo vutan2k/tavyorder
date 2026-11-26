@@ -16,22 +16,36 @@ const MALL_INTERVAL_MS = Number(process.env.MALL_SWEEP_INTERVAL_MS || 60 * 60 * 
 const args = process.argv.slice(2);
 const ONCE = args.includes('--once');
 const ONLY = (args.find((a) => a.startsWith('--only=')) || '').split('=')[1];
+// --chunk=N: mỗi lượt chỉ cào N SKU, xoay vòng qua cursor -> rải tải, tránh 429
+const CHUNK = Number((args.find((a) => a.startsWith('--chunk=')) || '').split('=')[1] || 0);
+const CURSOR_FILE = new URL('./.oy-sweep-cursor.json', import.meta.url);
 
 const oySkus = MANIFEST.filter((x) => x.source === 'oy' && x.goodsNo).map((x) => x.goodsNo);
 const mallItems = MANIFEST.filter((x) => x.source === 'mall' && x.url);
 
 const log = (...a) => console.log(`[${new Date().toISOString().slice(11, 19)}]`, ...a);
 
+function takeChunk() {
+  if (!CHUNK || CHUNK >= oySkus.length) return oySkus;
+  let pos = 0;
+  try { pos = Number(JSON.parse(fs.readFileSync(CURSOR_FILE, 'utf8')).pos) || 0; } catch {}
+  const list = [];
+  for (let i = 0; i < CHUNK; i++) list.push(oySkus[(pos + i) % oySkus.length]);
+  try { fs.writeFileSync(CURSOR_FILE, JSON.stringify({ pos: (pos + CHUNK) % oySkus.length, at: new Date().toISOString() })); } catch {}
+  return list;
+}
+
 async function sweepOY() {
   const t0 = Date.now();
+  const batch = takeChunk();
   const r = await fetch(`${API}/refresh-oy`, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ goodsNo: oySkus }),
+    body: JSON.stringify({ goodsNo: batch }),
     signal: AbortSignal.timeout(20000),
   });
   const d = await r.json();
-  log(`OY queued=${d.queued ?? 0}/${oySkus.length} in ${Math.round((Date.now() - t0) / 1000)}s`);
+  log(`OY queued=${d.queued ?? 0}/${batch.length} (chunk=${CHUNK || 'all'}, total=${oySkus.length}) in ${Math.round((Date.now() - t0) / 1000)}s`);
   return d;
 }
 
