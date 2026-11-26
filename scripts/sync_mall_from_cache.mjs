@@ -41,20 +41,23 @@ for (const m of mall) {
   if (p.status === 'archived' || p.isActive === false) continue;
   n++;
   const options = (Array.isArray(p.options) ? p.options : []).map((o) => ({ ...o }));
+  // bỏ qua option đã ẩn (không có giá Lotteon kiểm chứng)
+  const visibleIdx = new Set(options.map((o, i) => (o.isAvailable !== false ? i : -1)).filter((i) => i >= 0));
   // 1 option -> chắc chắn cùng sản phẩm; nhiều size -> chỉ nhận khi lệch <= 8% để tránh gán nhầm size
   const maxDiff = options.length === 1 ? Infinity : 0.08;
   let idx = -1, best = Infinity;
   options.forEach((o, i) => {
+    if (!visibleIdx.has(i)) return;
     const diff = Math.abs(Number(o.price_krw) - live.priceKrw) / Math.max(Number(o.price_krw) || 1, 1);
     if (diff < best && diff <= maxDiff) { best = diff; idx = i; }
   });
   if (idx < 0 && options.length === 1) idx = 0;
   // mọi option cùng giá (chỉ khác màu) -> áp live cho tất cả
-  const prices = options.map((o) => Number(o.price_krw)).filter((x) => x > 0);
+  const prices = options.filter((_, i) => visibleIdx.has(i)).map((o) => Number(o.price_krw)).filter((x) => x > 0);
   const samePrice = prices.length > 1 && prices.every((x) => Math.abs(x - live.priceKrw) / Math.max(live.priceKrw, 1) <= 0.08);
   if (idx < 0 && samePrice) idx = 0;
   if (idx < 0) { console.log(`${m.firestoreId} | bỏ qua: live ${live.priceKrw} không khớp size nào`); continue; }
-  const targets = samePrice ? options.map((_, i) => i) : [idx];
+  const targets = samePrice ? [...visibleIdx] : [idx];
   for (const i of targets) {
     const o = options[i];
     o.price_krw = Number(live.priceKrw);
@@ -65,7 +68,7 @@ for (const m of mall) {
     o.synced_at = new Date().toISOString();
     o.match_type = 'mall_live';
   }
-  const baseKrw = Math.min(...options.map((o) => Number(o.price_krw) || Infinity).filter(Number.isFinite));
+  const baseKrw = Math.min(...options.filter((_, i) => visibleIdx.has(i)).map((o) => Number(o.price_krw) || Infinity).filter(Number.isFinite));
   const patch = { options, optionsSyncedAt: new Date().toISOString() };
   if (Number.isFinite(baseKrw)) {
     patch.foreignPrice = baseKrw;

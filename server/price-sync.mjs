@@ -8,6 +8,7 @@
  *   node server/price-sync.mjs --only=oy|mall
  */
 import fs from 'node:fs';
+import { execFile } from 'node:child_process';
 
 const API = process.env.PRICE_API || 'http://127.0.0.1:8787';
 const MANIFEST = JSON.parse(fs.readFileSync(new URL('./catalog-150.json', import.meta.url), 'utf8'));
@@ -62,6 +63,15 @@ async function sweepMall() {
     }
   }
   log(`mall done in ${Math.round((Date.now() - t0) / 1000)}s | ok=${ok} err=${err}`);
+  if (ok > 0) {
+    await new Promise((res) => {
+      execFile(process.execPath, ['scripts/sync_mall_from_cache.mjs', '--apply'], { cwd: process.cwd(), timeout: 180000 }, (e, so) => {
+        if (e) log(`mall catalog-sync fail: ${String(e).slice(0, 100)}`);
+        else log(`mall catalog-sync: ${(so.trim().split('\n').pop() || '').slice(0, 80)}`);
+        res();
+      });
+    });
+  }
   return { ok, err };
 }
 
