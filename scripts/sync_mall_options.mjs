@@ -23,6 +23,9 @@ const fee = Number(rates?.serviceFeePercent ?? 5);
 const vndFor = (k) => Math.round((Number(k) * rate * (1 + fee / 100)) / 1000) * 1000;
 
 const data = JSON.parse(fs.readFileSync('reports/mall_variants.json', 'utf8'));
+let viDict = {};
+try { viDict = JSON.parse(fs.readFileSync('reports/options_vi.json', 'utf8')); } catch {}
+const viOf = (ko) => viDict[ko] || ko;
 
 // fallback: SP không trả optionMappingInfo -> lấy giá đã verify từ price_cache (mall:<url>)
 const cacheSnap = await db.collection('price_cache').get();
@@ -61,7 +64,8 @@ for (const [fid, rec] of Object.entries(data)) {
     // listing nhiều màu: gán màu thật, giá đã verify
     next.forEach((o, i) => {
       if (i < labels.length) {
-        o.name = labels[i]; o.name_vi = labels[i]; o.name_kr = labels[i];
+        o.name_kr = labels[i];
+        o.name = viOf(labels[i]); o.name_vi = viOf(labels[i]);
         o.price_krw = price; o.price_vnd = vndFor(price);
         o.isAvailable = true; o.isSoldOut = false; o.is_sold_out = false;
         o.priceSource = 'lotteon'; o.priceVerifiedAt = now;
