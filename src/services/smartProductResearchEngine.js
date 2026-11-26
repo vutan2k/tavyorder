@@ -774,7 +774,7 @@ ${markdown.slice(0, 18000)}`;
         discountPercent: parsedPrices.discountPercent,
         productImage: mainImg,
         images: prodAlbumImgs.length > 0 ? prodAlbumImgs.slice(0, 8) : (mainImg ? [mainImg] : []),
-        photoReviews: gdasImgs.slice(0, 10),
+        photoReviews: [], // gdasEditor là ảnh biên tập OY, không phải review khách
         ingredients: [],
         description: `Sản phẩm chính hãng Hàn Quốc từ sàn ${sourcePlatform}. Tên gốc: ${rawTitle}`,
         rating,

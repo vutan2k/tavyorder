@@ -243,7 +243,7 @@ export async function runAIScraperAgent(url) {
               price: cleanPrice,
               productImage: ext.productImage || '',
               images: Array.isArray(ext.images) && ext.images.length > 0 ? ext.images : [ext.productImage || ''],
-              photoReviews: Array.isArray(ext.photoReviews) ? ext.photoReviews : [],
+              photoReviews: Array.isArray(ext.photoReviews) ? ext.photoReviews.filter((u) => typeof u === 'string' && !u.includes('gdasEditor')) : [],
               ingredients: Array.isArray(ext.ingredients) ? ext.ingredients : [],
               description: ext.description || 'Sản phẩm nhập khẩu Hàn Quốc chính hãng.',
               origin: 'Store Olive Young Seoul, Hàn Quốc',
@@ -446,7 +446,8 @@ export async function runAIScraperAgent(url) {
     }
 
     const finalAlbum = [...new Set([...(ai.images || []).map(cleanHighResImageUrl), image, ...prodAlbumImgs])].filter(u => u && !isOliveYoungJunkImage(u) && !u.includes('gdasEditor'));
-    const finalReviews = [...new Set([...(ai.photoReviews || []).map(cleanHighResImageUrl), ...gdasImgs])].filter(u => u && !isOliveYoungJunkImage(u) && !finalAlbum.includes(u));
+    // Ảnh gdasEditor là nội dung biên tập OY, không phải review khách -> không đưa vào photoReviews
+    const finalReviews = [...new Set((ai.photoReviews || []).map(cleanHighResImageUrl))].filter(u => u && !isOliveYoungJunkImage(u) && !finalAlbum.includes(u) && !u.includes('gdasEditor'));
 
     const brandInfo = extractBrandFromTitleOrDom(ai.nameKr || ai.name, ai.brand);
     const categoryInfo = classifyCosmeticsCategory(ai.name || ai.nameKr, ai.description);
