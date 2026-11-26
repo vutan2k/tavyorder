@@ -604,10 +604,11 @@
   {
     "firestoreId": "HE0000000010",
     "source": "mall",
-    "url": "https://www.lotteon.com/p/product/LO2599576855?sitmNo=LO2599576855_2599576856&mall_no=1",
+    "url": "https://www.lotteon.com/p/product/LE1217488783",
     "brand": "Sulwhasoo",
     "name": "Kem Sâm Ngăn Lão Hóa Chuyên Sâu Sulwhasoo Concentrated Ginseng Cream 50ml",
-    "mallPriceKrwAtResolve": 171610
+    "mallPriceKrwAtResolve": 171610,
+    "urlFixedAt": "2026-11-26"
   },
   {
     "firestoreId": "HE0000000052",
@@ -686,10 +687,11 @@
   {
     "firestoreId": "HE0000000034",
     "source": "mall",
-    "url": "https://www.lotteon.com/p/product/LE1222640481?sitmNo=LE1222640481_1337695823&mall_no=1",
+    "url": "https://www.lotteon.com/p/product/LO2675232348",
     "brand": "Diptyque",
     "name": "Nước Hoa Niche Diptyque Do Son Eau de Parfum (Hoa Huệ Đồ Sơn Việt Nam)",
-    "mallPriceKrwAtResolve": 328000
+    "mallPriceKrwAtResolve": 328000,
+    "urlFixedAt": "2026-11-26"
   },
   {
     "firestoreId": "HE0000000033",
@@ -752,10 +754,11 @@
   {
     "firestoreId": "HE0000000051",
     "source": "mall",
-    "url": "https://www.lotteon.com/p/product/LE1218440458?sitmNo=LE1218440458_1309064237&mall_no=1",
+    "url": "https://www.lotteon.com/p/product/LE1215912511",
     "brand": "Clé de Peau Beauté",
     "name": "Tinh Chất Đánh Thức Tế Bào Thượng Hạng Clé de Peau Beauté The Serum",
-    "mallPriceKrwAtResolve": 315000
+    "mallPriceKrwAtResolve": 315000,
+    "urlFixedAt": "2026-11-26"
   },
   {
     "firestoreId": "HE0000000022",
@@ -784,10 +787,11 @@
   {
     "firestoreId": "HE0000000045",
     "source": "mall",
-    "url": "https://www.lotteon.com/p/product/LE1222683815?sitmNo=LE1222683815_1337954693&mall_no=1",
+    "url": "https://www.lotteon.com/p/product/LE1217589587",
     "brand": "BYREDO",
     "name": "Nước Hoa Niche Byredo Gypsy Water Eau de Parfum Lãng Du Tự Do",
-    "mallPriceKrwAtResolve": 265500
+    "mallPriceKrwAtResolve": 265500,
+    "urlFixedAt": "2026-11-26"
   },
   {
     "firestoreId": "HE0000000037",
@@ -903,11 +907,11 @@
   },
   {
     "firestoreId": "HE0000000048",
-    "source": "mall",
-    "url": "https://www.lotteon.com/p/product/LE1214054151?sitmNo=LE1214054151_1280599116&mall_no=1",
+    "source": "none",
     "brand": "CHANEL",
     "name": "Phấn Nền Hạt Nước Chanel Les Beiges Water-Fresh Tint Mỏng Nhẹ Tự Nhiên",
-    "mallPriceKrwAtResolve": 78000
+    "mallPriceKrwAtResolve": 78000,
+    "note": "Không tìm thấy listing Lotteon đúng — tắt check giá live 2026-11-26"
   },
   {
     "firestoreId": "HE0000000063",
@@ -919,27 +923,28 @@
   },
   {
     "firestoreId": "HE0000000072",
-    "source": "mall",
-    "url": "https://www.lotteon.com/p/product/LE1207391930?sitmNo=LE1207391930_1320425084&mall_no=1",
+    "source": "none",
     "brand": "DIOR",
     "name": "Bảng Phấn Bắt Sáng Tạo Khối Dior Backstage Glow Face Palette #001",
-    "mallPriceKrwAtResolve": 75050
+    "mallPriceKrwAtResolve": 75050,
+    "note": "Không tìm thấy listing Lotteon đúng — tắt check giá live 2026-11-26"
   },
   {
     "firestoreId": "HE0000000028",
     "source": "mall",
-    "url": "https://www.lotteon.com/p/product/LE1207391930?sitmNo=LE1207391930_1320425084&mall_no=1",
+    "url": "https://www.lotteon.com/p/product/LE1204368161",
     "brand": "DIOR",
     "name": "Phấn Má Hồng Tự Nhiên Đổi Màu Theo Độ pH Dior Rosy Glow Blush",
-    "mallPriceKrwAtResolve": 75050
+    "mallPriceKrwAtResolve": 75050,
+    "urlFixedAt": "2026-11-26"
   },
   {
     "firestoreId": "HE0000000003",
-    "source": "mall",
-    "url": "https://www.lotteon.com/p/product/LE1208884747?sitmNo=LE1208884747_1248090453&mall_no=1",
+    "source": "none",
     "brand": "DIOR",
     "name": "Son Kem Lì Kháng Nước Không Lem Dior Rouge Forever Liquid 6ml",
-    "mallPriceKrwAtResolve": 93100
+    "mallPriceKrwAtResolve": 93100,
+    "note": "Không tìm thấy listing Lotteon đúng — tắt check giá live 2026-11-26"
   },
   {
     "firestoreId": "HE0000000060",

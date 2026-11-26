@@ -44,6 +44,11 @@ export default function useLivePrice(product) {
       .then((d) => {
         if (!alive) return;
         if (!d.ok) {
+          // SP không có nguồn giá live (chưa map / đã tắt check) -> không chặn bán, chỉ ẩn khối live
+          if (d.error === 'unmapped' || d.error === 'price_check_disabled') {
+            setState({ status: 'idle' });
+            return;
+          }
           setState({ status: 'failed', error: d.error || 'price_unavailable' });
           return;
         }
