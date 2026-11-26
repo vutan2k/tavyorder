@@ -42,12 +42,12 @@ const dedupeImageList = (urls) => {
 };
 
 export default function ProductDetailModal({ product, krwRate, onClose, onOrderNow, hideAddToCart = false }) {
-  const options = Array.isArray(product?.options) ? product.options : [];
+  const options = Array.isArray(product?.options) ? product.options.filter((o) => o && o.isAvailable !== false) : [];
   const hasOptions = options.length > 0;
   const [selectedOptionIndex, setSelectedOptionIndex] = useState(0);
 
   useEffect(() => {
-    const opts = Array.isArray(product?.options) ? product.options : [];
+    const opts = Array.isArray(product?.options) ? product.options.filter((o) => o && o.isAvailable !== false) : [];
     const firstAvailableIdx = opts.findIndex(o => o && !o.is_sold_out && !o.isSoldOut && o.status !== 'out_of_stock' && o.status !== 'sold_out');
     setSelectedOptionIndex(firstAvailableIdx >= 0 ? firstAvailableIdx : 0);
   }, [product]);

@@ -145,7 +145,7 @@ export default function ProductDetailPage() {
 
   // Reset option khi sản phẩm thay đổi (Ưu tiên chọn sẵn phân loại đầu tiên còn hàng)
   useEffect(() => {
-    const opts = Array.isArray(product?.options) ? product.options : [];
+    const opts = Array.isArray(product?.options) ? product.options.filter((o) => o && o.isAvailable !== false) : [];
     const firstAvailableIdx = opts.findIndex(o => o && !o.is_sold_out && !o.isSoldOut && o.status !== 'out_of_stock' && o.status !== 'sold_out');
     setSelectedOptionIndex(firstAvailableIdx >= 0 ? firstAvailableIdx : 0);
     setActiveImageIndex(0);
@@ -157,7 +157,7 @@ export default function ProductDetailPage() {
   const effectiveKrwRate = krwRate * (1 + serviceFeePercent / 100);
 
   // Phân loại hàng (Options)
-  const options = Array.isArray(product?.options) ? product.options : [];
+  const options = Array.isArray(product?.options) ? product.options.filter((o) => o && o.isAvailable !== false) : [];
   const hasOptions = options.length > 0;
   const activeOption = hasOptions ? options[selectedOptionIndex] : null;
   const isCurrentOptionSoldOut = Boolean(
