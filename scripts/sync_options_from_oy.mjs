@@ -50,7 +50,7 @@ for (let i = 0; i < oySkus.length; i += 300) {
     if (!d.exists) continue;
     const v = d.data();
     if (!Array.isArray(v.options) || !v.options.length) continue;
-    live.set(v.key.replace(/^oy:/, ''), v.options);
+    live.set(v.key.replace(/^oy:/, ''), { options: v.options, salePrice: v.salePrice, originPrice: v.originPrice });
   }
 }
 console.log(`mirror: ${live.size}/${oySkus.length} SKU có options`);
@@ -73,7 +73,8 @@ const mismatches = [];
 const updates = [];
 
 for (const t of targets) {
-  const liveOpts = live.get(t.data.goodsNo).filter((o) => o && o.p > 0);
+  const liveDoc = live.get(t.data.goodsNo) || {};
+  const liveOpts = (liveDoc.options || []).filter((o) => o && o.p > 0);
   const used = new Set();
   const next = t.opts.map((o) => ({ ...o }));
   const before = t.opts.map((o) => [Number(o.price_krw), Number(o.price_vnd), Boolean(o.is_sold_out), Boolean(o.live_missing), o.match_type || null]);
@@ -175,7 +176,24 @@ for (const t of targets) {
       || Boolean(o.live_missing) !== b[3] || (o.match_type || null) !== b[4];
   });
   if (dirty) stats.skusDirty = (stats.skusDirty || 0) + 1;
-  updates.push({ id: t.id, goodsNo: t.data.goodsNo, options: next, matched: matchedHere, total: next.length, dirty });
+  // giá cấp sản phẩm (list/card/giỏ đọc field này) = giá thấp nhất đang bán, đúng như OY hiển thị
+  const avail = next.filter((o) => !o.is_sold_out && Number(o.price_krw) > 0);
+  const baseOpt = (avail.length ? avail : next).reduce((a, b) => (Number(a.price_krw) <= Number(b.price_krw) ? a : b), { price_krw: Number(liveDoc.salePrice) || 0, origin_price_krw: Number(liveDoc.originPrice) || 0 });
+  const base = {
+    foreignPrice: Number(liveDoc.salePrice) || Number(baseOpt.price_krw) || 0,
+    price: Number(liveDoc.salePrice) || Number(baseOpt.price_krw) || 0,
+    salePrice: Number(liveDoc.salePrice) || Number(baseOpt.price_krw) || 0,
+    originPrice: Math.max(Number(liveDoc.originPrice) || 0, Number(baseOpt.origin_price_krw) || 0, Number(liveDoc.salePrice) || 0),
+    originalPrice: Math.max(Number(liveDoc.originPrice) || 0, Number(baseOpt.origin_price_krw) || 0, Number(liveDoc.salePrice) || 0),
+    originalPriceWon: Math.max(Number(liveDoc.originPrice) || 0, Number(baseOpt.origin_price_krw) || 0, Number(liveDoc.salePrice) || 0),
+    priceVnd: vndFor(Number(liveDoc.salePrice) || Number(baseOpt.price_krw) || 0),
+    originalPriceVnd: vndFor(Math.max(Number(liveDoc.originPrice) || 0, Number(baseOpt.origin_price_krw) || 0, Number(liveDoc.salePrice) || 0)),
+    appliedKrwRate: KRW_RATE,
+  };
+  const baseDirty = ['foreignPrice', 'priceVnd', 'originalPriceVnd', 'originPrice'].some((k) => Number(t.data[k] || 0) !== Number(base[k] || 0));
+  if (baseDirty) stats.baseDirty = (stats.baseDirty || 0) + 1;
+
+  updates.push({ id: t.id, goodsNo: t.data.goodsNo, options: next, matched: matchedHere, total: next.length, dirty: dirty || baseDirty, base });
 }
 
 console.log(JSON.stringify(stats, null, 0));
@@ -215,7 +233,7 @@ try {
 let written = 0;
 for (let i = 0; i < toWrite.length; i += 400) {
   const batch = db.batch();
-  for (const u of toWrite.slice(i, i + 400)) batch.update(db.collection('products').doc(u.id), { options: u.options, optionsSyncedAt: new Date().toISOString() });
+  for (const u of toWrite.slice(i, i + 400)) batch.update(db.collection('products').doc(u.id), { options: u.options, ...(u.base || {}), optionsSyncedAt: new Date().toISOString() });
   await batch.commit();
   written += Math.min(400, toWrite.length - i);
 }
