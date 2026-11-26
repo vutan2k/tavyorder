@@ -51,7 +51,7 @@ for (const m of mall) {
   if (idx < 0 && options.length === 1) idx = 0;
   // mọi option cùng giá (chỉ khác màu) -> áp live cho tất cả
   const prices = options.map((o) => Number(o.price_krw)).filter((x) => x > 0);
-  const samePrice = prices.length > 1 && Math.max(...prices) / Math.min(...prices) <= 1.01;
+  const samePrice = prices.length > 1 && prices.every((x) => Math.abs(x - live.priceKrw) / Math.max(live.priceKrw, 1) <= 0.08);
   if (idx < 0 && samePrice) idx = 0;
   if (idx < 0) { console.log(`${m.firestoreId} | bỏ qua: live ${live.priceKrw} không khớp size nào`); continue; }
   const targets = samePrice ? options.map((_, i) => i) : [idx];
