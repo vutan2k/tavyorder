@@ -173,6 +173,10 @@ def get_rates(tok):
 
 def main():
     apply = '--apply' in sys.argv
+    global CAT80
+    for a in sys.argv:
+        if a.startswith('--catalog='):
+            CAT80 = a.split('=', 1)[1]
     products = json.load(open(CAT80))['products']
     existing_ids = set(json.load(open(SELLABLE))['ids'])
     todo = [p for p in products if p['goodsNo'] not in existing_ids]
