@@ -79,6 +79,12 @@ for (const t of targets) {
   const next = t.opts.map((o) => ({ ...o }));
   const before = t.opts.map((o) => [Number(o.price_krw), Number(o.price_vnd), Boolean(o.is_sold_out), Boolean(o.live_missing), o.match_type || null]);
   let matchedHere = 0;
+  const liveByNo = new Map();
+  liveOpts.forEach((x, idx) => {
+    const no = String(x?.o || '').trim();
+    if (no) liveByNo.set(no, idx);
+  });
+  const sameCount = liveOpts.length === next.length;
 
   for (let i = 0; i < next.length; i++) {
     const o = next[i];
@@ -86,11 +92,18 @@ for (const t of targets) {
     let m = null;
     let how = null;
 
-    if (dbName) {
-      const byName = liveOpts.find((x, idx) => !used.has(idx) && norm(x.n) === dbName);
-      if (byName) { m = byName; how = 'name'; used.add(liveOpts.indexOf(byName)); }
+    // 1) optionNumber trước — tên Hàn đổi theo từng đợt 기획 nhưng số phân loại giữ nguyên
+    const prevNo = String(o.live_option_no || '').trim();
+    if (prevNo && liveByNo.has(prevNo) && !used.has(liveByNo.get(prevNo))) {
+      m = liveOpts[liveByNo.get(prevNo)];
+      how = 'option_no';
     }
-    // fuzzy chỉ khi tên đủ dài và tương đồng >= 50% — tránh ghép bừa
+    // 2) khớp tên chính xác
+    if (!m && dbName) {
+      const byName = liveOpts.find((x, idx) => !used.has(idx) && norm(x.n) === dbName);
+      if (byName) { m = byName; how = 'name'; }
+    }
+    // 3) fuzzy chỉ khi tên đủ dài và tương đồng >= 50% — tránh ghép bừa
     if (!m && dbName.length >= 4) {
       const fuzzy = liveOpts.find((x, idx) => {
         if (used.has(idx)) return false;
@@ -99,12 +112,26 @@ for (const t of targets) {
         const ratio = Math.min(a.length, dbName.length) / Math.max(a.length, dbName.length);
         return ratio >= 0.5 && (a.includes(dbName) || dbName.includes(a));
       });
-      if (fuzzy) { m = fuzzy; how = 'fuzzy'; used.add(liveOpts.indexOf(fuzzy)); }
+      if (fuzzy) { m = fuzzy; how = 'fuzzy'; }
     }
-    if (!m) { stats.unmatched++; continue; }
+    // 4) cùng số phân loại → ghép theo thứ tự (sortSeq của OY ổn định)
+    if (!m && sameCount && !used.has(i)) { m = liveOpts[i]; how = 'index'; }
+
+    if (!m) {
+      // Không map được → ẩn phân loại (không bán được vì không có giá kiểm chứng),
+      // nhưng KHÔNG gán hết hàng: trước đây gán true khiến web báo "hết hàng" sai.
+      stats.unmatched++;
+      o.is_sold_out = false;
+      o.isSoldOut = false;
+      o.live_missing = true;
+      o.isAvailable = false;
+      o.unavailableReason = 'unmapped';
+      continue;
+    }
+    used.add(liveOpts.indexOf(m));
     matchedHere++;
     if (how === 'fuzzy' && samples.length < 12) samples.push([t.data.goodsNo, (o.name_kr || '').slice(0, 45), m.n.slice(0, 45), m.p]);
-    if (how === 'name') stats.byName++;
+    if (how === 'name' || how === 'option_no') stats.byName++;
     else if (how === 'fuzzy') stats.byFuzzy++;
     else stats.byPrice++;
 
@@ -113,11 +140,14 @@ for (const t of targets) {
       price_vnd: vndFor(m.p),
       origin_price_krw: Number(m.op) || Number(o.origin_price_krw) || null,
       is_sold_out: Boolean(m.s),
+      isSoldOut: Boolean(m.s),
+      isAvailable: true,
       live_option_no: String(m.o || ''),
       match_type: how,
       live_missing: false,
       synced_at: new Date().toISOString(),
     };
+    delete o.unavailableReason;
     if (Number(o.price_vnd) !== patch.price_vnd) stats.vndChanged = (stats.vndChanged || 0) + 1;
     const priceChanged = Number(o.price_krw) !== patch.price_krw;
     const soldChanged = Boolean(o.is_sold_out) !== patch.is_sold_out;
@@ -156,15 +186,9 @@ for (const t of targets) {
   }
 
   const coverRatio = next.length ? matchedHere / next.length : 0;
-  if (coverRatio >= 0.5) {
-    for (const o of next) {
-      if (!o.synced_at || o.match_type === undefined) {
-        o.live_missing = true;
-        o.is_sold_out = true;
-        o.isSoldOut = true;
-      }
-    }
-  }
+  // Không còn gán is_sold_out=true cho phân loại thiếu nguồn (gây báo hết hàng sai).
+  // coverRatio chỉ dùng để thống kê.
+  void coverRatio;
 
   stats.sku++;
   stats.optTotal += next.length;

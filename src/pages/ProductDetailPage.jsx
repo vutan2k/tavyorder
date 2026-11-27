@@ -159,6 +159,18 @@ export default function ProductDetailPage() {
   // Phân loại hàng (Options)
   const options = Array.isArray(product?.options) ? product.options.filter((o) => o && o.isAvailable !== false) : [];
   const hasOptions = options.length > 0;
+  const isOptSoldOut = (o) => Boolean(o?.is_sold_out || o?.isSoldOut || o?.status === 'out_of_stock' || o?.status === 'sold_out');
+
+  // Mặc định chọn phân loại còn hàng đầu tiên — trước đây luôn chọn index 0 nên
+  // phân loại đầu hết hàng làm cả trang hiện "Hết hàng" dù còn phân loại khác.
+  useEffect(() => {
+    if (!options.length) return;
+    if (selectedOptionIndex >= options.length || isOptSoldOut(options[selectedOptionIndex])) {
+      const firstOk = options.findIndex((o) => !isOptSoldOut(o));
+      if (firstOk >= 0 && firstOk !== selectedOptionIndex) setSelectedOptionIndex(firstOk);
+    }
+  }, [options, selectedOptionIndex]);
+
   const activeOption = hasOptions ? options[selectedOptionIndex] : null;
   const isCurrentOptionSoldOut = Boolean(
     activeOption?.is_sold_out ||
@@ -167,6 +179,8 @@ export default function ProductDetailPage() {
     activeOption?.status === 'sold_out' ||
     (!hasOptions && (product?.is_sold_out || product?.isSoldOut || product?.status === 'out_of_stock' || product?.status === 'sold_out'))
   );
+  // Cả sản phẩm hết hàng chỉ khi mọi phân loại đều hết
+  const allOptionsSoldOut = hasOptions && options.every(isOptSoldOut);
 
   // Tính giá sản phẩm
   const activeWonPrice = useMemo(() => {

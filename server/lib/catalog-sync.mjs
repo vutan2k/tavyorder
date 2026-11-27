@@ -62,24 +62,58 @@ export function mapOptions(dbOptions, liveOptions) {
   const used = new Set();
   let matched = 0;
   const opts = dbOptions.map((o) => ({ ...o }));
-  for (const o of opts) {
+  const liveByNo = new Map();
+  liveOptions.forEach((x, idx) => {
+    const no = String(x?.o || '').trim();
+    if (no) liveByNo.set(no, idx);
+  });
+  const sameCount = liveOptions.length === opts.length;
+
+  opts.forEach((o, idx) => {
     const key = normOpt(o.name_kr || o.name || o.name_vi);
-    let hit = null, how = null;
-    if (key) {
-      const i = liveOptions.findIndex((x, idx) => !used.has(idx) && normOpt(x.n) === key);
-      if (i >= 0) { hit = liveOptions[i]; how = 'name'; used.add(i); }
+    let hit = null;
+    let how = null;
+
+    // 1) optionNumber là khoá ổn định nhất (tên Hàn đổi liên tục theo đợt 기획)
+    const prevNo = String(o.live_option_no || '').trim();
+    if (prevNo && liveByNo.has(prevNo) && !used.has(liveByNo.get(prevNo))) {
+      hit = liveOptions[liveByNo.get(prevNo)];
+      how = 'option_no';
     }
+    // 2) khớp tên chính xác
+    if (!hit && key) {
+      const i = liveOptions.findIndex((x, j) => !used.has(j) && normOpt(x.n) === key);
+      if (i >= 0) { hit = liveOptions[i]; how = 'name'; }
+    }
+    // 3) fuzzy theo tên
     if (!hit && key.length >= 4) {
-      const i = liveOptions.findIndex((x, idx) => {
-        if (used.has(idx)) return false;
+      const i = liveOptions.findIndex((x, j) => {
+        if (used.has(j)) return false;
         const a = normOpt(x.n);
         if (a.length < 4) return false;
         const ratio = Math.min(a.length, key.length) / Math.max(a.length, key.length);
         return ratio >= 0.5 && (a.includes(key) || key.includes(a));
       });
-      if (i >= 0) { hit = liveOptions[i]; how = 'fuzzy'; used.add(i); }
+      if (i >= 0) { hit = liveOptions[i]; how = 'fuzzy'; }
     }
-    if (!hit) continue;
+    // 4) cùng số phân loại → ghép theo thứ tự (OY giữ sortSeq ổn định)
+    if (!hit && sameCount && !used.has(idx)) {
+      hit = liveOptions[idx];
+      how = 'index';
+    }
+
+    if (!hit) {
+      // Không map được KHÔNG có nghĩa là hết hàng: đánh dấu thiếu nguồn để UI ẩn,
+      // tuyệt đối không gán is_sold_out=true (đã gây báo "hết hàng" sai trước đây).
+      o.live_missing = true;
+      o.is_sold_out = false;
+      o.isSoldOut = false;
+      o.isAvailable = false;
+      o.unavailableReason = 'unmapped';
+      return;
+    }
+
+    used.add(liveOptions.indexOf(hit));
     matched++;
     o.price_krw = Number(hit.p);
     o.origin_price_krw = Number(hit.op) || o.origin_price_krw || null;
@@ -89,18 +123,11 @@ export function mapOptions(dbOptions, liveOptions) {
     o.live_option_no = String(hit.o || '');
     o.match_type = how;
     o.live_missing = false;
+    o.isAvailable = true;
+    delete o.unavailableReason;
     o.synced_at = new Date().toISOString();
-  }
-  const ratio = opts.length ? matched / opts.length : 0;
-  if (ratio >= 0.5) {
-    for (const o of opts) {
-      if (!o.synced_at || o.match_type === undefined) {
-        o.live_missing = true;
-        o.is_sold_out = true;
-        o.isSoldOut = true;
-      }
-    }
-  }
+  });
+
   return { options: opts, matched };
 }
 
