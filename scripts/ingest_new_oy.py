@@ -10,6 +10,7 @@ import re
 import subprocess
 import sys
 import time
+import urllib.parse
 import urllib.request
 
 from curl_cffi import requests
@@ -91,8 +92,10 @@ def translate_products(batch):
 def translate_options(names):
     lines = "\n".join(f"{i+1}. {n}" for i, n in enumerate(names))
     prompt = (
-        "Dịch tên phân loại sản phẩm mỹ phẩm Hàn sang tiếng Việt tự nhiên, ngắn gọn cho khách Việt. "
-        "Giữ nguyên số hiệu màu/mã (vd 21C, 15N), giữ tên dòng sản phẩm Latin, bỏ 기획/증정/리필/택1. "
+        "Dịch tên phân loại sản phẩm mỹ phẩm Hàn sang tiếng Việt cho khách Việt. "
+        "Dịch nghĩa đầy đủ sang tiếng Việt (màu: Candy Coral -> San hô kẹo; Blurring -> làm mờ; Glow -> căng bóng), "
+        "giữ nguyên số hiệu màu/mã (21C, 15N, 08), giữ tên dòng sản phẩm Latin nếu là tên riêng, "
+        "bỏ 기획/증정/리필/택1/단독. "
         'Trả về JSON array đúng thứ tự: [{"i":1,"vi":"..."}]\n\n' + lines
     )
     arr = jparse(r9(prompt, max_tokens=2400))
@@ -153,7 +156,10 @@ def fs_value(v):
 
 
 def patch_doc(tok, gid, doc):
-    u = f"https://firestore.googleapis.com/v1/projects/{PROJECT}/databases/(default)/documents/products/{gid}"
+    # updateMask: chỉ ghi các field gửi lên, KHÔNG thay thế toàn bộ document.
+    mask = "&".join(f"updateMask.fieldPaths={urllib.parse.quote(k)}" for k in doc)
+    u = (f"https://firestore.googleapis.com/v1/projects/{PROJECT}/databases/(default)/documents/products/{gid}"
+         f"?{mask}")
     body = json.dumps({"fields": {k: fs_value(v) for k, v in doc.items()}}).encode()
     req = urllib.request.Request(
         u, data=body, method="PATCH",
