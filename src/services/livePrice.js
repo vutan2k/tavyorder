@@ -45,11 +45,17 @@ async function apiGet(path) {
 export async function getManifestEntry(product) {
   const id = product?.goodsNo || product?.id;
   if (!id) return null;
-  if (!manifestCache.data || Date.now() - manifestCache.at > MANIFEST_TTL_MS) {
-    const d = await apiGet('/manifest');
-    manifestCache = { data: Array.isArray(d?.items) ? d.items : [], at: Date.now() };
+  try {
+    if (!manifestCache.data || Date.now() - manifestCache.at > MANIFEST_TTL_MS) {
+      const d = await apiGet('/manifest');
+      manifestCache = { data: Array.isArray(d?.items) ? d.items : [], at: Date.now() };
+    }
+    const hit = manifestCache.data.find((x) => String(x.firestoreId) === String(id)) || null;
+    if (hit) return hit;
+  } catch {
+    // price-api/tunnel chết: SKU A0... vẫn coi là nguồn OY để đọc mirror Firestore.
   }
-  return manifestCache.data.find((x) => String(x.firestoreId) === String(id)) || null;
+  return String(id).startsWith('A0') ? { firestoreId: id, source: 'oy', goodsNo: id } : null;
 }
 
 /**
@@ -83,7 +89,11 @@ export async function getLivePrice(product, { force = false, withOptions = false
     : `url=${encodeURIComponent(entry.url)}`;
   try {
     const d = await apiGet(`/price?${q}&options=1${force ? '&force=1' : ''}`);
-    if (!d?.ok) return { ok: false, error: d?.error || 'price_unavailable' };
+    if (!d?.ok) {
+      const fb = await readPriceMirror(key);
+      if (fb) return fb;
+      return { ok: false, error: d?.error || 'price_unavailable' };
+    }
     return {
       ok: true,
       won: d.salePrice ?? d.priceKrw,
