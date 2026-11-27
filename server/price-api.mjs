@@ -13,7 +13,9 @@ import { mirrorPrices } from './lib/mirror.mjs';
 import { syncProductFromLive } from './lib/catalog-sync.mjs';
 
 const PORT = Number(process.env.PRICE_API_PORT || 8787);
-const CACHE_TTL_MS = Number(process.env.PRICE_CACHE_TTL_MS || 3 * 60 * 60 * 1000); // 3 giờ: khách tiếp theo dùng cache
+const CACHE_TTL_MS = Number(process.env.PRICE_CACHE_TTL_MS || 5 * 60 * 1000); // 5 phút: khách mở trang là refresh nền
+// Quá 30 phút không cào lại được thì coi như không kiểm chứng -> khoá bán (tránh bán giá cũ)
+const STALE_BLOCK_MS = Number(process.env.PRICE_STALE_BLOCK_MS || 30 * 60 * 1000);
 const CACHE_FILE = path.resolve('server/price-cache.json');
 const MANIFEST_FILE = path.resolve('server/catalog-150.json');
 
@@ -205,7 +207,31 @@ const server = http.createServer(async (req, res) => {
 
       if (hit && !force) {
         if (fresh(hit)) return send(res, 200, shape(withMeta(hit), withOptions));
-        refreshInBackground(key, item);
+        const age = Date.now() - hit.at;
+        // Cũ quá 30 phút: chờ cào lại; fail thì khoá bán thay vì bán theo giá cũ
+        if (age > STALE_BLOCK_MS) {
+          const data = await refreshInBackground(key, item);
+          if (data?.ok) return send(res, 200, shape({ ...data, cached: false, ageSec: 0 }, withOptions));
+          if (data?.discontinued) return send(res, 200, shape({ ...data, cached: false, ageSec: 0 }, withOptions));
+          return send(res, 200, {
+            ok: false,
+            error: 'stale_too_old',
+            ageSec: Math.round(age / 1000),
+            liveError: data?.error || 'unavailable',
+          });
+        }
+        // Trang chi tiết (options=1): chờ cào lại tối đa 7s để khách thấy giá/tồn kho hiện tại.
+        // Trang list vẫn trả stale ngay để không chậm.
+        if (withOptions) {
+          const data = await Promise.race([
+            refreshInBackground(key, item),
+            new Promise((r) => setTimeout(() => r(null), 7000)),
+          ]);
+          if (data?.ok) return send(res, 200, shape({ ...data, cached: false, ageSec: 0 }, withOptions));
+          if (data?.discontinued) return send(res, 200, shape({ ...data, cached: false, ageSec: 0 }, withOptions));
+        } else {
+          refreshInBackground(key, item);
+        }
         return send(res, 200, shape(withMeta(hit, { stale: true, refreshing: true }), withOptions));
       }
 
