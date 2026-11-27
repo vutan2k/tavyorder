@@ -40,7 +40,7 @@ export default function useLivePrice(product) {
     }
     let alive = true;
     setState({ status: 'loading' });
-    getLivePrice(product)
+    getLivePrice(product, { withOptions: true })
       .then((d) => {
         if (!alive) return;
         if (!d.ok) {

@@ -56,7 +56,7 @@ export async function getManifestEntry(product) {
  * @returns {Promise<{ok:boolean, won?:number, originWon?:number, soldOut?:boolean,
  *   ageSec?:number, error?:string, source?:'api'|'batch'}>}
  */
-export async function getLivePrice(product, { force = false } = {}) {
+export async function getLivePrice(product, { force = false, withOptions = false } = {}) {
   const entry = await getManifestEntry(product);
   if (!entry || entry.source === 'none' || (!entry.goodsNo && !entry.url)) {
     return { ok: false, error: 'unmapped' };
@@ -64,7 +64,7 @@ export async function getLivePrice(product, { force = false } = {}) {
 
   const key = entry.source === 'oy' ? `oy:${entry.goodsNo}` : `mall:${entry.url}`;
 
-  if (!force && batchCache.data && Date.now() - batchCache.at < BATCH_TTL_MS) {
+  if (!force && !withOptions && batchCache.data && Date.now() - batchCache.at < BATCH_TTL_MS) {
     const hit = batchCache.data[key];
     if (hit?.ok) {
       return {
