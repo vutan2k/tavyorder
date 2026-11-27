@@ -103,10 +103,13 @@ if (h) {
   const d429 = Math.max(0, (w.rateLimited || 0) - (prev.rateLimited || 0));
   const dReq = Math.max(0, (w.requests || 0) - (prev.requests || 0));
   const dOk = Math.max(0, (w.ok || 0) - (prev.ok || 0));
-  const okRate = dReq ? dOk / dReq : 1;
+  const dDisc = Math.max(0, (w.discontinued || 0) - (prev.discontinued || 0));
+  // SKU ngừng bán không tính là lỗi cào -> loại khỏi mẫu
+  const dEff = Math.max(0, dReq - dDisc);
+  const okRate = dEff ? dOk / dEff : 1;
 
   if (d429 > 0) alerts.push(`OY 429: +${d429} trong chu kỳ`);
-  if (dReq >= 20 && okRate < 0.95) alerts.push(`OY ok-rate ${Math.round(okRate * 100)}% (${dOk}/${dReq})`);
+  if (dEff >= 20 && okRate < 0.95) alerts.push(`OY ok-rate ${Math.round(okRate * 100)}% (${dOk}/${dEff})`);
   if (!w.alive && (w.queue || 0) > 0) alerts.push(`OY worker chết, còn ${w.queue} SKU trong hàng đợi`);
   const cov = h.optionsCoverage || {};
   if (cov.pct != null && cov.pct < 95) alerts.push(`options coverage ${cov.pct}% (${cov.withOptions}/${cov.oy})`);
@@ -115,7 +118,7 @@ if (h) {
   if (drift && drift.skuDrift > 5) alerts.push(`giá DB lệch live >10%: ${drift.skuDrift} SKU / ${drift.optDrift} phân loại`);
 
   fs.mkdirSync(path.dirname(STATE), { recursive: true });
-  fs.writeFileSync(STATE, JSON.stringify({ rateLimited: w.rateLimited || 0, requests: w.requests || 0, ok: w.ok || 0, at: Date.now() }));
+  fs.writeFileSync(STATE, JSON.stringify({ rateLimited: w.rateLimited || 0, requests: w.requests || 0, ok: w.ok || 0, discontinued: w.discontinued || 0, at: Date.now() }));
   log(`ok cache=${h.cacheSize} cov=${cov.pct}% dReq=${dReq} dOk=${dOk} d429=${d429} drift=${drift ? `${drift.skuDrift}sku/${drift.optDrift}opt` : 'n/a'}`);
 
   if (alerts.length) await telegram(`⚠️ <b>Price guard</b>\n${alerts.map((a) => `• ${a}`).join('\n')}`);

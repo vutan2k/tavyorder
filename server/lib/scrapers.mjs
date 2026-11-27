@@ -16,7 +16,7 @@ let oyWorker = null;
 let oyCurrent = null;
 let oySeq = 0;
 const oyQueue = [];
-export let oyStats = { requests: 0, ok: 0, rateLimited: 0, lastStatus: null, restarts: 0 };
+export let oyStats = { requests: 0, ok: 0, rateLimited: 0, discontinued: 0, lastStatus: null, restarts: 0 };
 
 function killWorker(reason) {
   const st = oyWorker;
@@ -105,6 +105,7 @@ export function fetchOY(goodsNo, { priority = 0 } = {}) {
     oyStats.lastStatus = r.status ?? null;
     if (r.ok) oyStats.ok++;
     if (r.status === 429 || r.error === 'rate_limited') oyStats.rateLimited++;
+    if (r.error === 'discontinued') oyStats.discontinued++;
     return { ...r, goodsNo };
   });
 }
