@@ -40,3 +40,5 @@
 [2026-11-26T15:06:13.091Z]  @firebase/firestore: Firestore (12.18.0): GrpcConnection RPC 'Listen' stream 0x66861bd3 error. Code: 14 Message: 14 UNAVAILABLE: read ECONNRESET
 [2026-11-26T15:49:17.488Z]  @firebase/firestore: Firestore (12.18.0): GrpcConnection RPC 'Listen' stream 0x66861bd4 error. Code: 13 Message: 13 INTERNAL: Received RST_STREAM with code 2 (Internal server error)
 [2026-11-27T15:02:19.596Z]  @firebase/firestore: Firestore (12.18.0): GrpcConnection RPC 'Listen' stream 0x66861bef error. Code: 14 Message: 14 UNAVAILABLE: read ECONNRESET
+[2026-11-27T16:52:57.051Z]  @firebase/firestore: Firestore (12.18.0): GrpcConnection RPC 'Listen' stream 0x66861bf1 error. Code: 14 Message: 14 UNAVAILABLE: read ECONNRESET
+[2026-11-27T23:18:04.189Z]  @firebase/firestore: Firestore (12.18.0): GrpcConnection RPC 'Listen' stream 0x66861bfa error. Code: 14 Message: 14 UNAVAILABLE: read ECONNRESET
