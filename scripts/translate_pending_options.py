@@ -17,10 +17,10 @@ def main():
     prods = json.load(open(PRODS))
     todo, names = [], []
     for p in prods:
-        if p.get("isActive") is False or p.get("status") != "available":
+        if p.get("isActive") is False or p.get("status") not in ("available", "out_of_stock"):
             continue
         idx = [i for i, o in enumerate(p.get("options") or [])
-               if o.get("isAvailable") is not False and HAN.search(o.get("name_vi") or o.get("name") or "")]
+               if HAN.search(o.get("name_vi") or o.get("name") or "")]
         if idx:
             todo.append((p["id"], idx))
             names += [(p["options"][i].get("name_kr") or p["options"][i].get("name")) for i in idx]
