@@ -4,6 +4,7 @@ import { useToast } from '../components/Toast';
 import { ORDER_STATUSES, getStatusConfig } from '../data/orderStatuses';
 import { getOrderTotalVnd, getVndFromWon, formatVnd } from '../utils/priceCalculator';
 import { getEmbedVideoUrl, isEmbeddableVideo } from '../utils/videoUrlHelper';
+import { uploadOrderImage } from '../services/storageService';
 import {
   Search, Edit3, Trash2,
   CheckCircle, AlertCircle,
@@ -111,6 +112,7 @@ export default function AdminOrderManager({ isDark: isDarkProp } = {}) {
     receiptImageUrl: ''
   });
   const [isSavingProof, setIsSavingProof] = useState(false);
+  const [isUploadingProofImages, setIsUploadingProofImages] = useState(false);
 
   const [prevDrawerOrderId, setPrevDrawerOrderId] = useState(null);
   if (activeDrawerOrder && activeDrawerOrder.id !== prevDrawerOrderId) {
@@ -118,9 +120,44 @@ export default function AdminOrderManager({ isDark: isDarkProp } = {}) {
     setProofForm({
       povVideoUrl: activeDrawerOrder.povVideoUrl || '',
       packingVideoUrl: activeDrawerOrder.packingVideoUrl || '',
-      receiptImageUrl: activeDrawerOrder.receiptImageUrl || ''
+      receiptImageUrl: activeDrawerOrder.receiptImageUrl || '',
+      proofImages: Array.isArray(activeDrawerOrder.proofImages) ? activeDrawerOrder.proofImages : []
     });
   }
+
+  const handleUploadProofImages = async (fileList) => {
+    if (!activeDrawerOrder) return;
+    const files = Array.from(fileList || []).filter((f) => /^image\//.test(f.type || ''));
+    if (files.length === 0) return;
+    setIsUploadingProofImages(true);
+    try {
+      const uploaded = [];
+      for (const file of files.slice(0, 8)) {
+        const res = await uploadOrderImage(file, activeDrawerOrder.id, 'proof');
+        uploaded.push(res.url);
+      }
+      setProofForm((prev) => ({ ...prev, proofImages: [...(prev.proofImages || []), ...uploaded] }));
+      if (showToast) showToast(`Đã tải ${uploaded.length} ảnh lên. Bấm "Lưu" để áp dụng cho đơn.`, 'success');
+    } catch (err) {
+      if (showToast) showToast('Lỗi tải ảnh: ' + (err?.message || 'Không xác định'), 'error');
+    } finally {
+      setIsUploadingProofImages(false);
+    }
+  };
+
+  const handleUploadReceiptImage = async (file) => {
+    if (!activeDrawerOrder || !file) return;
+    setIsUploadingProofImages(true);
+    try {
+      const res = await uploadOrderImage(file, activeDrawerOrder.id, 'receipt');
+      setProofForm((prev) => ({ ...prev, receiptImageUrl: res.url }));
+      if (showToast) showToast('Đã tải hóa đơn lên. Bấm "Lưu" để áp dụng.', 'success');
+    } catch (err) {
+      if (showToast) showToast('Lỗi tải hóa đơn: ' + (err?.message || 'Không xác định'), 'error');
+    } finally {
+      setIsUploadingProofImages(false);
+    }
+  };
 
   const handleSaveProofMedia = async () => {
     if (!activeDrawerOrder) return;
@@ -129,7 +166,8 @@ export default function AdminOrderManager({ isDark: isDarkProp } = {}) {
       const payload = {
         povVideoUrl: proofForm.povVideoUrl.trim(),
         packingVideoUrl: proofForm.packingVideoUrl.trim(),
-        receiptImageUrl: proofForm.receiptImageUrl.trim()
+        receiptImageUrl: proofForm.receiptImageUrl.trim(),
+        proofImages: Array.isArray(proofForm.proofImages) ? proofForm.proofImages : []
       };
       await updateOrderTracking(activeDrawerOrder.id, payload);
       setActiveDrawerOrder(prev => ({ ...prev, ...payload }));
@@ -1177,6 +1215,84 @@ export default function AdminOrderManager({ isDark: isDarkProp } = {}) {
                       outline: 'none'
                     }}
                   />
+                </div>
+
+                {/* Upload ảnh hóa đơn trực tiếp lên Storage */}
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                  <label
+                    style={{
+                      display: 'inline-flex', alignItems: 'center', gap: '6px',
+                      padding: '6px 10px', borderRadius: '6px', cursor: isUploadingProofImages ? 'wait' : 'pointer',
+                      backgroundColor: isDark ? '#1E293B' : '#EEF2FF',
+                      border: isDark ? '1px dashed #475569' : '1px dashed #A5B4FC',
+                      color: isDark ? '#C7D2FE' : '#4338CA', fontSize: '0.72rem', fontWeight: 700
+                    }}
+                  >
+                    <input
+                      type="file"
+                      accept="image/*"
+                      disabled={isUploadingProofImages}
+                      style={{ display: 'none' }}
+                      onChange={(e) => {
+                        const f = e.target.files?.[0];
+                        e.target.value = '';
+                        if (f) handleUploadReceiptImage(f);
+                      }}
+                    />
+                    {isUploadingProofImages ? 'Đang tải...' : '📷 Tải hóa đơn từ máy'}
+                  </label>
+                  {proofForm.receiptImageUrl && (
+                    <a href={proofForm.receiptImageUrl} target="_blank" rel="noopener noreferrer" style={{ fontSize: '0.7rem', color: '#38BDF8' }}>
+                      Xem ảnh hiện tại
+                    </a>
+                  )}
+                </div>
+
+                {/* Upload nhiều ảnh bằng chứng: bill, cân nặng, kiện hàng */}
+                <div>
+                  <label style={{ fontSize: '0.72rem', fontWeight: 700, color: isDark ? '#E2E8F0' : '#374151', display: 'block', marginBottom: '6px' }}>
+                    Ảnh bằng chứng gửi khách (bill OY, cân nặng, kiện hàng)
+                  </label>
+                  <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center' }}>
+                    {(proofForm.proofImages || []).map((url, idx) => (
+                      <div key={`${url}-${idx}`} style={{ position: 'relative', width: '62px', height: '62px', borderRadius: '8px', overflow: 'hidden', border: isDark ? '1px solid #334155' : '1px solid #E2E8F0' }}>
+                        <img src={url} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                        <button
+                          type="button"
+                          onClick={() => setProofForm((prev) => ({ ...prev, proofImages: (prev.proofImages || []).filter((_, i) => i !== idx) }))}
+                          title="Xoá ảnh"
+                          style={{ position: 'absolute', top: 2, right: 2, width: '18px', height: '18px', borderRadius: '50%', border: 'none', backgroundColor: 'rgba(0,0,0,0.65)', color: '#FFF', fontSize: '11px', lineHeight: '18px', cursor: 'pointer', padding: 0 }}
+                        >
+                          ×
+                        </button>
+                      </div>
+                    ))}
+                    <label
+                      style={{
+                        display: 'flex', alignItems: 'center', justifyContent: 'center',
+                        width: '62px', height: '62px', borderRadius: '8px', cursor: isUploadingProofImages ? 'wait' : 'pointer',
+                        border: isDark ? '1px dashed #475569' : '1px dashed #CBD5E1',
+                        color: isDark ? '#94A3B8' : '#64748B', fontSize: '0.66rem', textAlign: 'center', lineHeight: 1.2
+                      }}
+                    >
+                      <input
+                        type="file"
+                        accept="image/*"
+                        multiple
+                        disabled={isUploadingProofImages}
+                        style={{ display: 'none' }}
+                        onChange={(e) => {
+                          const files = e.target.files;
+                          e.target.value = '';
+                          if (files?.length) handleUploadProofImages(files);
+                        }}
+                      />
+                      {isUploadingProofImages ? '...' : '+ Thêm ảnh'}
+                    </label>
+                  </div>
+                  <div style={{ fontSize: '0.66rem', color: isDark ? '#94A3B8' : '#64748B', marginTop: '4px' }}>
+                    Ảnh tự nén và lưu trên Firebase Storage; khách xem được ngay trong trang tra cứu.
+                  </div>
                 </div>
 
                 <div style={{ fontSize: '0.68rem', color: '#F59E0B', backgroundColor: 'rgba(245, 158, 11, 0.1)', padding: '6px 8px', borderRadius: '6px' }}>

@@ -263,8 +263,11 @@ export default function PaymentPage() {
             const ctx = canvas.getContext('2d');
             ctx.drawImage(img, 0, 0, width, height);
             let compressed = canvas.toDataURL('image/jpeg', quality);
-            if (compressed.length > 700000) {
-              compressed = canvas.toDataURL('image/jpeg', 0.5);
+            let q = quality;
+            // Hạ dần chất lượng tới khi dưới ~380KB để không phình doc Firestore
+            while (compressed.length > 380000 && q > 0.4) {
+              q -= 0.1;
+              compressed = canvas.toDataURL('image/jpeg', q);
             }
             resolve(compressed);
           } catch {

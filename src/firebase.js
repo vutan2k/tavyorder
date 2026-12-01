@@ -9,6 +9,7 @@ import {
   signOut 
 } from 'firebase/auth';
 import { getFirestore, enableIndexedDbPersistence, enableMultiTabIndexedDbPersistence } from 'firebase/firestore';
+import { getStorage } from 'firebase/storage';
 
 // Cấu hình Firebase qua environment variables (kèm fallback công khai để chạy được trên Vercel/Production & Node CLI)
 const metaEnv = (typeof import.meta !== 'undefined' && import.meta.env) || (typeof process !== 'undefined' && process.env) || {};
@@ -25,6 +26,7 @@ const firebaseConfig = {
 let app;
 let authObj = {};
 let dbObj = {};
+let storageObj = {};
 let googleProviderObj = {};
 
 try {
@@ -33,6 +35,7 @@ try {
   if (firebaseConfig.apiKey && firebaseConfig.apiKey !== 'dummy') {
     authObj = getAuth(app);
     dbObj = getFirestore(app);
+    storageObj = getStorage(app);
     googleProviderObj = new GoogleAuthProvider();
     googleProviderObj.setCustomParameters({
       prompt: 'select_account'
@@ -46,6 +49,7 @@ try {
 
 export const auth = authObj;
 export const db = dbObj;
+export const storage = storageObj;
 export const googleProvider = googleProviderObj;
 export { onAuthStateChanged };
 
@@ -100,14 +104,14 @@ export const loginWithGoogle = async () => {
     if (error.code === 'auth/configuration-not-found') {
       return { 
         success: false, 
-        message: 'Firebase Authentication chưa được kích hoạt cho dự án tavy-oderho. Vui lòng mở Firebase Console > Authentication > bấm "Get Started" và BẬT nhà cung cấp Google.' 
+        message: 'Firebase Authentication chưa được kích hoạt cho dự án tavyorder. Vui lòng mở Firebase Console > Authentication > bấm "Get Started" và BẬT nhà cung cấp Google.' 
       };
     }
 
     if (error.code === 'auth/unauthorized-domain') {
       return { 
         success: false, 
-        message: 'Tên miền hiện tại (tavy-oderho.web.app / localhost) chưa được thêm vào mục Authorized Domains trong Firebase Console -> Authentication -> Settings.' 
+        message: `Tên miền hiện tại (${typeof window !== 'undefined' ? window.location.hostname : 'unknown'}) chưa được thêm vào mục Authorized Domains trong Firebase Console -> Authentication -> Settings.` 
       };
     }
 

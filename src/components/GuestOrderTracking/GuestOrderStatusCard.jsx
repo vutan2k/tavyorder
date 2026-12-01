@@ -780,6 +780,44 @@ export default function GuestOrderStatusCard({
           )}
         </div>
 
+        {/* Ảnh bằng chứng admin upload (bill, cân nặng, kiện hàng) */}
+        {Array.isArray(order.proofImages) && order.proofImages.length > 0 && (
+          <div style={{ marginTop: '14px' }}>
+            <div style={{ fontSize: '0.82rem', fontWeight: 700, color: 'var(--text-dark, #1F2937)', marginBottom: '8px' }}>
+              Ảnh bằng chứng từ shop
+            </div>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(104px, 1fr))', gap: '10px' }}>
+              {order.proofImages.map((url, idx) => (
+                <button
+                  key={`${url}-${idx}`}
+                  type="button"
+                  onClick={() =>
+                    setActiveMedia({
+                      type: 'image',
+                      badgeType: 'proof',
+                      url,
+                      title: `Ảnh bằng chứng ${idx + 1} — Đơn ${order.customerPhone || order.id.replace(/^ORD-?/i, '')}`,
+                      subtitle: 'Ảnh chụp thực tế tại cửa hàng / kho Seoul'
+                    })
+                  }
+                  style={{
+                    padding: 0, border: '1px solid var(--border-color, #E5E7EB)', borderRadius: '10px',
+                    overflow: 'hidden', cursor: 'pointer', backgroundColor: '#F8FAFC', aspectRatio: '1 / 1'
+                  }}
+                  title="Nhấp để xem ảnh phóng to"
+                >
+                  <img
+                    src={getDirectImageUrl(url)}
+                    alt={`Bằng chứng ${idx + 1}`}
+                    loading="lazy"
+                    style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
+                  />
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: '10px', alignItems: 'center', justifyContent: 'center' }}>
 
           {/* Packing Video Button */}

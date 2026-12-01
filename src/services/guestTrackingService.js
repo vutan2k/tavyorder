@@ -211,6 +211,9 @@ export function getProofBadges(order) {
   const povVideoUrl = order.povVideoUrl || null;
   const receiptImageUrl = order.receiptImageUrl || order.billImageUrl || null;
   const packingVideoUrl = order.packingVideoUrl || null;
+  const proofImages = Array.isArray(order.proofImages)
+    ? order.proofImages.filter((u) => typeof u === 'string' && /^https?:\/\//i.test(u))
+    : [];
   const packageWeightKg = order.packageWeightKg != null ? order.packageWeightKg : null;
   const flightCode = order.flightCode || null;
   const trackingCode = order.trackingCode || null;
@@ -244,6 +247,19 @@ export function getProofBadges(order) {
       borderColor: '#9CA3AF'
     });
   }
+
+  proofImages.forEach((url, idx) => {
+    badges.push({
+      id: `proof_image_${idx}`,
+      type: 'image',
+      label: `Ảnh bằng chứng ${idx + 1}`,
+      url,
+      icon: 'FileText',
+      color: '#374151',
+      bgColor: '#F3F4F6',
+      borderColor: '#9CA3AF'
+    });
+  });
 
   if (packingVideoUrl) {
     badges.push({
@@ -318,6 +334,7 @@ export function getProofBadges(order) {
     povVideoUrl,
     receiptImageUrl,
     packingVideoUrl,
+    proofImages,
     packageWeightKg,
     flightCode,
     trackingCode,
