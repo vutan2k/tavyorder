@@ -16,6 +16,7 @@ export default function GuestOrderTrackingBar({
 }) {
   const [query, setQuery] = useState(initialQuery || '');
   const [prevInitial, setPrevInitial] = useState(initialQuery);
+  const [mode, setMode] = useState('phone'); // 'phone' | 'code'
 
   // Đồng bộ khi parent truyền giá trị mới (không setState trong useEffect)
   if (initialQuery !== prevInitial) {
@@ -49,15 +50,16 @@ export default function GuestOrderTrackingBar({
 
           <input
             id="search-input-main"
-            type="tel"
-            inputMode="tel"
-            autoComplete="tel"
+            type={mode === 'phone' ? 'tel' : 'text'}
+            inputMode={mode === 'phone' ? 'tel' : 'text'}
+            autoComplete={mode === 'phone' ? 'tel' : 'off'}
+            autoCapitalize={mode === 'code' ? 'characters' : 'off'}
             enterKeyHint="search"
-            maxLength={16}
+            maxLength={26}
             className="guest-tracking-input"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder={placeholder}
+            placeholder={mode === 'phone' ? placeholder : 'Mã đơn hàng (VD: ORD-1795939647788-9717)'}
             aria-label="Tra cứu tiến độ đơn hàng"
             aria-invalid={Boolean(error)}
           />
@@ -86,6 +88,29 @@ export default function GuestOrderTrackingBar({
             ) : (
               'Tra cứu'
             )}
+          </button>
+        </div>
+
+        <div style={{ marginTop: '8px', textAlign: 'center' }}>
+          <button
+            type="button"
+            onClick={() => {
+              setMode(mode === 'phone' ? 'code' : 'phone');
+              setQuery('');
+              if (onClear) onClear();
+            }}
+            style={{
+              background: 'none',
+              border: 'none',
+              padding: 0,
+              cursor: 'pointer',
+              fontSize: '0.8rem',
+              fontWeight: 600,
+              color: 'var(--purple-primary, #6D28D9)',
+              textDecoration: 'underline'
+            }}
+          >
+            {mode === 'phone' ? 'Có mã đơn? Tra bằng mã đơn' : 'Tra bằng số điện thoại'}
           </button>
         </div>
 
