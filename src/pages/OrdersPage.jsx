@@ -29,6 +29,7 @@ export default function OrdersPage() {
   const [selectedGuestIdx, setSelectedGuestIdx] = useState(0);
   const [hasGuestSearched, setHasGuestSearched] = useState(false);
   const [isGuestSearching, setIsGuestSearching] = useState(false);
+  const [guestError, setGuestError] = useState('');
   const [phoneLinkedOrders, setPhoneLinkedOrders] = useState([]);
 
   const krwRate = rates?.KRW?.rate || 19.5;
@@ -53,16 +54,34 @@ export default function OrdersPage() {
   const handleGuestLookup = async (query) => {
     const term = String(query || '').trim();
     if (!term) return;
+
+    const digits = term.replace(/\D/g, '');
+    const isOrderCode = /^[A-Za-z0-9_-]{6,}$/.test(term) && !/^\d+$/.test(term);
+    if (!isOrderCode && digits.length < 9) {
+      setGuestError('Vui lòng nhập đúng số điện thoại (10 số) hoặc mã đơn hàng.');
+      setGuestResults([]);
+      setHasGuestSearched(false);
+      return;
+    }
+
+    setGuestError('');
     setIsGuestSearching(true);
     setGuestQuery(term);
-    let matched = findGuestOrders(term, orders || []);
-    if (matched.length === 0) {
-      matched = await lookupGuestOrdersInDB(term, orders || []);
+    try {
+      let matched = findGuestOrders(term, orders || []);
+      if (matched.length === 0) {
+        matched = await lookupGuestOrdersInDB(term, orders || []);
+      }
+      setGuestResults(matched);
+      setSelectedGuestIdx(0);
+      setHasGuestSearched(true);
+    } catch {
+      setGuestResults([]);
+      setHasGuestSearched(true);
+      setGuestError('Không kết nối được máy chủ. Vui lòng thử lại sau ít giây.');
+    } finally {
+      setIsGuestSearching(false);
     }
-    setGuestResults(matched);
-    setSelectedGuestIdx(0);
-    setHasGuestSearched(true);
-    setIsGuestSearching(false);
   };
 
   const handleProductClick = (item, order) => {
@@ -100,14 +119,33 @@ export default function OrdersPage() {
 
         <GuestOrderTrackingBar
           onSearch={handleGuestLookup}
+          onClear={() => {
+            setGuestError('');
+            setHasGuestSearched(false);
+            setGuestResults([]);
+          }}
           isSearching={isGuestSearching}
           initialQuery={guestQuery}
-          totalMatched={hasGuestSearched ? guestResults.length : null}
-          sampleSuggestions={[
-            { label: 'Thử SĐT: 0912345678', value: '0912345678' },
-            { label: 'Thử SĐT: 0987654321', value: '0987654321' }
-          ]}
+          error={guestError}
         />
+
+        {hasGuestSearched && !selectedGuestOrder && (
+          <div
+            role="status"
+            style={{
+              marginTop: '20px',
+              padding: '18px 20px',
+              borderRadius: '14px',
+              border: '1px solid #FDE68A',
+              backgroundColor: '#FFFBEB',
+              color: '#92400E',
+              fontSize: '0.92rem',
+              lineHeight: 1.5
+            }}
+          >
+            <strong>Chưa tìm thấy đơn hàng.</strong> Kiểm tra lại số điện thoại đã dùng khi đặt (10 số, ví dụ 0912345678) hoặc mã đơn trong tin nhắn xác nhận. Cần hỗ trợ, nhắn Zalo/Facebook của TAVY.
+          </div>
+        )}
 
         {hasGuestSearched && selectedGuestOrder && (
           <div style={{ marginTop: '20px' }}>

@@ -1,7 +1,8 @@
 import React, { useContext } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { AppContext } from '../context/AppContext';
-import { User, LogOut, Package, ShoppingCart, HelpCircle, Sun, Moon } from 'lucide-react';
+import { User, LogOut, Package, ShoppingCart, HelpCircle, Sun, Moon, PackageSearch } from 'lucide-react';
+import ProductSearch from './ProductSearch';
 
 export default function Navbar({ logoSrc: _logoSrc } = {}) {
   const { currentUser, logoutUser, cart, userTheme, toggleUserTheme } = useContext(AppContext);
@@ -44,10 +45,9 @@ export default function Navbar({ logoSrc: _logoSrc } = {}) {
             alt="TAVY Logo"
             style={{ height: '48px', width: 'auto', display: 'block', objectFit: 'contain' }}
           />
-          <span style={{ fontSize: '0.8rem', fontWeight: 800, color: 'var(--purple-primary)', letterSpacing: '2px', textTransform: 'uppercase' }}>
-            KOREA
-          </span>
         </Link>
+
+        <ProductSearch />
 
         {/* User Navigation */}
         <div style={{ display: 'flex', alignItems: 'center', gap: '18px' }}>
@@ -122,9 +122,14 @@ export default function Navbar({ logoSrc: _logoSrc } = {}) {
               </button>
             </>
           ) : (
-            <Link to="/login" className="icon-btn" aria-label="Đăng nhập" title="Đăng nhập" style={{ color: 'var(--text-dark)' }}>
-              <User size={26} />
-            </Link>
+            <>
+              <Link to="/tra-cuu" className="icon-btn" aria-label="Tra cứu đơn hàng" title="Tra cứu đơn hàng" style={{ color: 'var(--text-dark)', textDecoration: 'none' }}>
+                <PackageSearch size={26} />
+              </Link>
+              <Link to="/login" className="icon-btn" aria-label="Đăng nhập" title="Đăng nhập" style={{ color: 'var(--text-dark)' }}>
+                <User size={26} />
+              </Link>
+            </>
           )}
         </div>
       </div>

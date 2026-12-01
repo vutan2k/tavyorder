@@ -33,7 +33,7 @@ import {
   reauthenticateWithCredential,
   EmailAuthProvider,
 } from 'firebase/auth';
-import { doc, getDoc, setDoc, updateDoc, serverTimestamp } from 'firebase/firestore';
+import { doc, getDoc, setDoc, updateDoc, serverTimestamp, arrayUnion } from 'firebase/firestore';
 import {
   AUTH_GUARD_CONFIG,
   getLockoutStatus,
@@ -1652,6 +1652,12 @@ export const AppProvider = ({ children }) => {
       await updateDoc(orderRef, {
         status: newStatus,
         paymentStatus: isPaidStatus ? 'paid' : 'unpaid',
+        timeline: arrayUnion({
+          status: newStatus,
+          at: new Date().toISOString(),
+          by: 'admin',
+          note: ''
+        }),
         updatedAt: serverTimestamp()
       });
     } catch (err) {

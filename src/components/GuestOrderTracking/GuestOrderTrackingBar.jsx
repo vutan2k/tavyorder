@@ -1,31 +1,32 @@
 import React, { useState } from 'react';
-import { Search, X, Loader2 } from 'lucide-react';
+import { Search, X, Loader2, AlertCircle } from 'lucide-react';
 
 /**
  * GuestOrderTrackingBar
- * Clean & minimal order status tracking input bar for guest users on the Home Page.
- * Supports Phone Number or Order ID lookup.
+ * Thanh tra cứu đơn cho khách vãng lai (SĐT hoặc mã đơn).
+ * Props khớp OrdersPage: onSearch, onClear, initialQuery, isSearching, error.
  */
 export default function GuestOrderTrackingBar({
   onSearch,
   onClear,
-  initialValue = '',
-  isLoading = false,
-  placeholder = 'Số điện thoại đặt hàng'
+  initialQuery = '',
+  isSearching = false,
+  placeholder = 'Số điện thoại đặt hàng (VD: 0912345678)',
+  error = ''
 }) {
-  const [query, setQuery] = useState(initialValue || '');
-  const [prevInitial, setPrevInitial] = useState(initialValue);
+  const [query, setQuery] = useState(initialQuery || '');
+  const [prevInitial, setPrevInitial] = useState(initialQuery);
 
-  // Synchronize state when initialValue changes from parent without setState in useEffect
-  if (initialValue !== prevInitial) {
-    setPrevInitial(initialValue);
-    setQuery(initialValue || '');
+  // Đồng bộ khi parent truyền giá trị mới (không setState trong useEffect)
+  if (initialQuery !== prevInitial) {
+    setPrevInitial(initialQuery);
+    setQuery(initialQuery || '');
   }
 
   const handleSubmit = (e) => {
     if (e) e.preventDefault();
     const cleanQuery = query.trim();
-    if (cleanQuery && onSearch) {
+    if (cleanQuery && !isSearching && onSearch) {
       onSearch(cleanQuery);
     }
   };
@@ -39,7 +40,7 @@ export default function GuestOrderTrackingBar({
 
   return (
     <div className="guest-order-tracking-bar-container">
-      <form onSubmit={handleSubmit} style={{ position: 'relative', width: '100%' }}>
+      <form onSubmit={handleSubmit} style={{ position: 'relative', width: '100%' }} noValidate>
         <div className="guest-tracking-wrapper">
           <Search
             className="guest-tracking-search-icon"
@@ -48,15 +49,20 @@ export default function GuestOrderTrackingBar({
 
           <input
             id="search-input-main"
-            type="text"
+            type="tel"
+            inputMode="tel"
+            autoComplete="tel"
+            enterKeyHint="search"
+            maxLength={16}
             className="guest-tracking-input"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder={placeholder}
             aria-label="Tra cứu tiến độ đơn hàng"
+            aria-invalid={Boolean(error)}
           />
 
-          {query && (
+          {query && !isSearching && (
             <button
               type="button"
               onClick={handleClear}
@@ -70,10 +76,10 @@ export default function GuestOrderTrackingBar({
 
           <button
             type="submit"
-            disabled={!query.trim() || isLoading}
+            disabled={!query.trim() || isSearching}
             className="guest-tracking-submit-btn"
           >
-            {isLoading ? (
+            {isSearching ? (
               <>
                 <Loader2 size={14} className="animate-spin" /> Đang tra...
               </>
@@ -82,6 +88,22 @@ export default function GuestOrderTrackingBar({
             )}
           </button>
         </div>
+
+        {error && (
+          <div
+            role="alert"
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: '6px',
+              marginTop: '8px',
+              fontSize: '0.84rem',
+              color: '#B91C1C'
+            }}
+          >
+            <AlertCircle size={15} /> {error}
+          </div>
+        )}
       </form>
     </div>
   );

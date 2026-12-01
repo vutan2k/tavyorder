@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import {
   Check, CheckCircle, X, Copy, CreditCard, Video, FileText,
@@ -27,6 +27,18 @@ export default function GuestOrderStatusCard({
   const [copiedCode, setCopiedCode] = useState('');
   const [activeMedia, setActiveMedia] = useState(null);
   const [activeInlineVideo, setActiveInlineVideo] = useState('pov');
+  const stepperRef = useRef(null);
+
+  // Tự cuộn stepper để bước hiện tại nằm giữa khung trên mobile
+  useEffect(() => {
+    const track = stepperRef.current;
+    if (!track) return;
+    const activeEl = track.querySelector('[data-step-active="true"]');
+    if (activeEl) {
+      const target = activeEl.offsetLeft - (track.clientWidth - activeEl.clientWidth) / 2;
+      track.scrollTo({ left: Math.max(0, target), behavior: 'smooth' });
+    }
+  }, [order?.id, order?.status]);
 
   if (!order) return null;
 
@@ -84,6 +96,22 @@ export default function GuestOrderStatusCard({
         minute: '2-digit'
       })
     : 'Mới tạo gần đây';
+
+  // Lịch sử cập nhật trạng thái do admin ghi vào order.timeline
+  const timeline = Array.isArray(order.timeline)
+    ? [...order.timeline]
+        .filter((t) => t && t.status)
+        .sort((a, b) => new Date(a.at || 0) - new Date(b.at || 0))
+    : [];
+  const lastUpdate = timeline.length ? timeline[timeline.length - 1] : null;
+  const formatTimelineTime = (iso) => {
+    if (!iso) return '';
+    const d = new Date(iso);
+    if (Number.isNaN(d.getTime())) return '';
+    return d.toLocaleString('vi-VN', {
+      day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit'
+    });
+  };
 
   return (
     <div
@@ -304,6 +332,35 @@ export default function GuestOrderStatusCard({
             {/* Horizontal Stepper */}
             <div
               style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: '8px',
+                marginBottom: '10px'
+              }}
+            >
+              <span style={{ fontSize: '0.8rem', fontWeight: 700, color: 'var(--text-dark, #1F2937)' }}>
+                Tiến trình đơn hàng
+              </span>
+              <span
+                style={{
+                  fontSize: '0.78rem',
+                  fontWeight: 700,
+                  color: statusCfg.color || '#374151',
+                  backgroundColor: statusCfg.bgColor || '#F3F4F6',
+                  border: `1px solid ${statusCfg.borderColor || '#E5E7EB'}`,
+                  borderRadius: '14px',
+                  padding: '2px 10px',
+                  whiteSpace: 'nowrap'
+                }}
+              >
+                Bước {Math.max(1, stepProgress.stepNumber)}/8
+              </span>
+            </div>
+
+            <div
+              ref={stepperRef}
+              style={{
                 position: 'relative',
                 display: 'grid',
                 gridTemplateColumns: 'repeat(8, 1fr)',
@@ -357,6 +414,7 @@ export default function GuestOrderStatusCard({
                 return (
                   <div
                     key={step.key}
+                    data-step-active={isActive}
                     style={{
                       display: 'flex',
                       flexDirection: 'column',
@@ -491,8 +549,58 @@ export default function GuestOrderStatusCard({
                 <p style={{ fontSize: '0.84rem', color: '#4B5563', margin: 0, lineHeight: 1.4 }}>
                   {statusCfg.desc || 'Đơn hàng đang được bộ phận vận hành TAVY xử lý chuyên nghiệp.'}
                 </p>
+                {lastUpdate && (
+                  <p style={{ fontSize: '0.78rem', color: '#6B7280', margin: '6px 0 0 0' }}>
+                    Cập nhật lần cuối: {formatTimelineTime(lastUpdate.at)}
+                  </p>
+                )}
               </div>
             </div>
+
+            {/* Lịch sử cập nhật trạng thái */}
+            {timeline.length > 0 && (
+              <div
+                style={{
+                  marginTop: '16px',
+                  padding: '16px 20px',
+                  borderRadius: '14px',
+                  border: '1px solid var(--border-color, #E5E7EB)',
+                  backgroundColor: 'var(--bg-white, #FFFFFF)'
+                }}
+              >
+                <h4 style={{ fontSize: '0.88rem', fontWeight: 700, color: 'var(--text-dark, #1F2937)', margin: '0 0 12px 0' }}>
+                  Lịch sử cập nhật đơn hàng
+                </h4>
+                <ol style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                  {timeline.slice(-8).map((entry, i) => {
+                    const cfg = getStatusConfig(entry.status);
+                    const isLast = i === Math.min(timeline.length, 8) - 1;
+                    return (
+                      <li key={`${entry.status}-${entry.at || i}`} style={{ display: 'flex', gap: '10px', alignItems: 'flex-start' }}>
+                        <span
+                          style={{
+                            width: '8px',
+                            height: '8px',
+                            borderRadius: '50%',
+                            marginTop: '6px',
+                            flexShrink: 0,
+                            backgroundColor: isLast ? (cfg.color || '#111827') : '#D1D5DB'
+                          }}
+                        />
+                        <div style={{ flex: 1, minWidth: 0 }}>
+                          <div style={{ fontSize: '0.84rem', fontWeight: isLast ? 700 : 600, color: isLast ? (cfg.color || '#111827') : '#374151' }}>
+                            {cfg.shortLabel || cfg.label}
+                          </div>
+                          <div style={{ fontSize: '0.78rem', color: '#6B7280' }}>
+                            {formatTimelineTime(entry.at)}{entry.note ? ` • ${entry.note}` : ''}
+                          </div>
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ol>
+              </div>
+            )}
           </div>
         )}
       </div>

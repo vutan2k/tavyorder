@@ -100,7 +100,10 @@ export const createOrderInDB = async (orderData) => {
     bankName: orderData.bankName || null,
     paymentDue: new Date(Date.now() + 15 * 60 * 1000).toISOString(),
     createdAt: nowIso,
-    updatedAt: nowIso
+    updatedAt: nowIso,
+    timeline: Array.isArray(orderData.timeline) && orderData.timeline.length > 0
+      ? orderData.timeline
+      : [{ status: orderData.status || 'pending', at: nowIso, by: 'system', note: 'Đơn hàng đã được tạo' }]
   };
 
   try {
@@ -136,6 +139,7 @@ export const lookupGuestOrdersInDB = async (rawQuery, localOrders = []) => {
   try {
     const cleanPhone = normalizePhone(term);
     const candidateIds = new Set();
+    let indexIds = [];
 
     // 1. Nếu khách nhập mã đơn (ORD-... hoặc mã đơn cụ thể >= 5 ký tự)
     const upperTerm = term.toUpperCase();
@@ -155,9 +159,8 @@ export const lookupGuestOrdersInDB = async (rawQuery, localOrders = []) => {
         if (idxSnap.exists()) {
           const ids = idxSnap.data()?.orderIds;
           if (Array.isArray(ids)) {
-            ids.forEach((id) => {
-              if (id && typeof id === 'string') candidateIds.add(id);
-            });
+            indexIds = ids.filter((id) => id && typeof id === 'string');
+            indexIds.forEach((id) => candidateIds.add(id));
           }
         }
       } catch {}
@@ -183,6 +186,19 @@ export const lookupGuestOrdersInDB = async (rawQuery, localOrders = []) => {
     for (const item of fetchedDocs) {
       if (item && item.id) {
         byId.set(item.id, item);
+      }
+    }
+
+    // Tự dọn ID mồ côi trong chỉ mục SĐT (đơn đã bị xoá) để lần tra sau không chờ vô ích
+    if (indexIds.length > 0) {
+      const aliveIds = new Set(fetchedDocs.filter(Boolean).map((o) => o.id));
+      const kept = indexIds.filter((id) => aliveIds.has(id));
+      if (kept.length !== indexIds.length) {
+        setDoc(doc(db, 'guest_phone_orders', cleanPhone), {
+          phone: cleanPhone,
+          orderIds: kept,
+          updatedAt: new Date().toISOString()
+        }, { merge: true }).catch(() => {});
       }
     }
   } catch (err) {
@@ -221,10 +237,17 @@ export const updateOrderQuoteInDB = async (orderId, quoteData, totalCalculated) 
 export const updateOrderStatusInDB = async (orderId, updates) => {
   try {
     const docRef = doc(db, ORDERS_COLLECTION, orderId);
-    await withTimeout(updateDoc(docRef, {
-      ...updates,
-      updatedAt: serverTimestamp()
-    }), 8000);
+    const payload = { ...updates, updatedAt: serverTimestamp() };
+    if (updates && updates.status) {
+      payload.timeline = arrayUnion({
+        status: updates.status,
+        at: new Date().toISOString(),
+        by: 'admin',
+        note: updates.note || ''
+      });
+      delete payload.note;
+    }
+    await withTimeout(updateDoc(docRef, payload), 8000);
     return { success: true };
   } catch (err) {
     console.warn("Firestore updateOrderStatus error:", err);
@@ -258,6 +281,12 @@ export const confirmOrderPaymentInDB = async (orderId, amountPaid) => {
       paymentConfirmed: true,
       paymentDate: new Date().toISOString(),
       amountPaid: amountPaid,
+      timeline: arrayUnion({
+        status: 'deposit_paid',
+        at: new Date().toISOString(),
+        by: 'admin',
+        note: 'Đã xác nhận thanh toán'
+      }),
       updatedAt: serverTimestamp()
     });
     return { success: true };
