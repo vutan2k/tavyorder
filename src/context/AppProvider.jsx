@@ -241,17 +241,30 @@ export const AppProvider = ({ children }) => {
 
     const nodeEnvPass = (typeof process !== 'undefined' && (process.env?.FIREBASE_ADMIN_PASSWORD || process.env?.VITE_ADMIN_PASSWORD)) || '';
     let isVerifiedAdmin = false;
+    let authError = '';
 
     if (password && String(password).trim().length > 0) {
-      if (nodeEnvPass && password === nodeEnvPass) {
-        isVerifiedAdmin = true;
-      } else if (auth) {
+      const passMatchesGate = Boolean(nodeEnvPass && password === nodeEnvPass);
+      // Firestore rules yêu cầu token admin@tavykorea.vn -> bắt buộc đăng nhập Firebase Auth,
+      // không chỉ so mật khẩu cổng. Trước đây khớp env là bỏ qua Auth nên mọi thao tác ghi đều bị từ chối.
+      if (auth) {
         try {
           await signInWithEmailAndPassword(auth, 'admin@tavykorea.vn', password);
           isVerifiedAdmin = true;
-        } catch {
+        } catch (e) {
+          authError = e?.code || 'auth/unknown';
           isVerifiedAdmin = false;
         }
+      }
+      if (!isVerifiedAdmin && !auth && passMatchesGate) {
+        // Môi trường không có Firebase Auth (hiếm) - giữ hành vi cũ
+        isVerifiedAdmin = true;
+      }
+      if (!isVerifiedAdmin && passMatchesGate) {
+        return {
+          success: false,
+          message: `Mật khẩu cổng đúng nhưng Firebase Auth từ chối (${authError}). Cần nhập đúng mật khẩu của tài khoản admin@tavykorea.vn — nếu quên, đặt lại trong Firebase Console > Authentication.`
+        };
       }
     }
 
@@ -641,11 +654,20 @@ export const AppProvider = ({ children }) => {
   }, []);
 
   const updateRates = async (newRates) => {
+    const prevRates = rates;
     setRates(newRates);
     try {
       localStorage.setItem('beauty_rates', JSON.stringify(newRates));
     } catch {}
-    updateRatesInDB(newRates).catch(err => console.warn('Firestore updateRates failed:', err));
+    try {
+      const res = await updateRatesInDB(newRates);
+      if (!res?.success) throw res?.error || new Error('Firestore không lưu cài đặt');
+    } catch (err) {
+      setRates(prevRates);
+      throw new Error(err?.code === 'permission-denied'
+        ? 'Firebase từ chối lưu cài đặt (permission-denied). Đăng xuất rồi đăng nhập lại bằng mật khẩu admin@tavykorea.vn.'
+        : (err?.message || 'Không lưu được cài đặt lên Firestore'));
+    }
   };
 
   // ----- Realtime Firestore Products Sync (Đồng bộ trực tiếp từ Firestore - Firestore là Nguồn Sự Thật Duy Nhất) -----
@@ -1222,8 +1244,10 @@ export const AppProvider = ({ children }) => {
     }
   }, []);
 
-  const addProduct = (product) => {
+  const addProduct = async (product) => {
     if (!product) return;
+    const prevProducts = products;
+    const prevPublishedProducts = publishedProducts;
     const cleanProduct = {
       ...product,
       goodsNo: product.goodsNo || `SP-${Date.now()}`,
@@ -1253,19 +1277,27 @@ export const AppProvider = ({ children }) => {
     setPendingProducts(prev => prev.filter(p => p.goodsNo !== cleanProduct.goodsNo));
     deletePendingProductFromDB(cleanProduct.goodsNo).catch(() => {});
 
-    saveProductToDB(cleanProduct).catch(err => console.warn('Firestore sync product failed:', err));
+    try {
+      const res = await saveProductToDB(cleanProduct);
+      if (!res?.success) throw res?.error || new Error('Firestore không lưu sản phẩm');
+    } catch (err) {
+      // Hoàn tác state để không hiện sản phẩm "ảo" khi Firestore từ chối
+      setProducts(prevProducts);
+      setPublishedProducts(prevPublishedProducts);
+      throw new Error(err?.code === 'permission-denied'
+        ? 'Firebase từ chối lưu sản phẩm (permission-denied). Đăng xuất rồi đăng nhập lại bằng mật khẩu admin@tavykorea.vn.'
+        : (err?.message || 'Không lưu được sản phẩm lên Firestore'));
+    }
   };
 
-  const updateProduct = (goodsNo, updates) => {
-    let targetUpdated = null;
+  const updateProduct = async (goodsNo, updates) => {
+    const prevProducts = products;
+    const prevPublishedProducts = publishedProducts;
+    const existing = products.find(p => p.goodsNo === goodsNo);
+    if (!existing) return;
+    const targetUpdated = { ...existing, ...updates };
     setProducts(prev => {
-      const updated = prev.map(p => {
-        if (p.goodsNo === goodsNo) {
-          targetUpdated = { ...p, ...updates };
-          return targetUpdated;
-        }
-        return p;
-      });
+      const updated = prev.map(p => (p.goodsNo === goodsNo ? targetUpdated : p));
       try {
         localStorage.setItem('tavy_custom_products', JSON.stringify(updated));
       } catch {}
@@ -1280,12 +1312,21 @@ export const AppProvider = ({ children }) => {
       return updated;
     });
 
-    if (targetUpdated) {
-      saveProductToDB(targetUpdated).catch(err => console.warn('Firestore update product failed:', err));
+    try {
+      const res = await saveProductToDB(targetUpdated);
+      if (!res?.success) throw res?.error || new Error('Firestore không cập nhật sản phẩm');
+    } catch (err) {
+      setProducts(prevProducts);
+      setPublishedProducts(prevPublishedProducts);
+      throw new Error(err?.code === 'permission-denied'
+        ? 'Firebase từ chối cập nhật sản phẩm (permission-denied). Đăng xuất rồi đăng nhập lại bằng mật khẩu admin@tavykorea.vn.'
+        : (err?.message || 'Không cập nhật được sản phẩm trên Firestore'));
     }
   };
 
-  const deleteProduct = (goodsNo) => {
+  const deleteProduct = async (goodsNo) => {
+    const prevProducts = products;
+    const prevPublishedProducts = publishedProducts;
     // Thêm ID vào danh sách đã xoá để ngăn Firebase merge lại
     try {
       const deletedIds = JSON.parse(localStorage.getItem('tavy_deleted_products') || '[]');
@@ -1311,7 +1352,16 @@ export const AppProvider = ({ children }) => {
       return updated;
     });
 
-    deleteProductFromDB(goodsNo).catch(err => console.warn('Firestore delete product failed:', err));
+    try {
+      const res = await deleteProductFromDB(goodsNo);
+      if (!res?.success) throw res?.error || new Error('Firestore không xoá sản phẩm');
+    } catch (err) {
+      setProducts(prevProducts);
+      setPublishedProducts(prevPublishedProducts);
+      throw new Error(err?.code === 'permission-denied'
+        ? 'Firebase từ chối xoá sản phẩm (permission-denied). Đăng xuất rồi đăng nhập lại bằng mật khẩu admin@tavykorea.vn.'
+        : (err?.message || 'Không xoá được sản phẩm trên Firestore'));
+    }
   };
 
   const deleteAllProducts = () => {
@@ -1343,7 +1393,7 @@ export const AppProvider = ({ children }) => {
     const target = pendingProducts.find(p => p.goodsNo === goodsNo);
     if (target) {
       const sanitized = sanitizeProducts([target])[0] || target;
-      addProduct(sanitized);
+      addProduct(sanitized).catch(e => console.warn('Đồng bộ sản phẩm duyệt thất bại:', e));
       setPendingProducts(prev => prev.filter(p => p.goodsNo !== goodsNo));
       deletePendingProductFromDB(goodsNo).catch(e => console.warn("Lỗi xoá pending Firestore:", e));
     }
@@ -1356,7 +1406,7 @@ export const AppProvider = ({ children }) => {
     
     targets.forEach(item => {
       const sanitized = sanitizeProducts([item])[0] || item;
-      addProduct(sanitized);
+      addProduct(sanitized).catch(e => console.warn('Đồng bộ sản phẩm duyệt thất bại:', e));
       deletePendingProductFromDB(item.goodsNo).catch(() => {});
     });
 
@@ -1366,7 +1416,7 @@ export const AppProvider = ({ children }) => {
   const approveAllPendingProducts = () => {
     pendingProducts.forEach(p => {
       const sanitized = sanitizeProducts([p])[0] || p;
-      addProduct(sanitized);
+      addProduct(sanitized).catch(e => console.warn('Đồng bộ sản phẩm duyệt thất bại:', e));
       deletePendingProductFromDB(p.goodsNo).catch(() => {});
     });
     setPendingProducts([]);
@@ -1639,6 +1689,9 @@ export const AppProvider = ({ children }) => {
   };
 
   const updateOrderStatus = async (orderId, newStatus) => {
+    const prevOrder = orders.find(o => o.id === orderId);
+    const prevStatus = prevOrder?.status;
+    const prevPaymentStatus = prevOrder?.paymentStatus;
     const isPaidStatus = ['deposit_paid', 'purchased', 'in_kr_warehouse', 'transit', 'in_vn_warehouse', 'delivering', 'completed'].includes(newStatus);
     const updates = {
       status: newStatus,
@@ -1660,8 +1713,18 @@ export const AppProvider = ({ children }) => {
         }),
         updatedAt: serverTimestamp()
       });
+      const snap = await getDoc(orderRef);
+      if (!snap.exists() || snap.data().status !== newStatus) {
+        throw new Error(`Firestore chưa lưu trạng thái (đang là ${snap.exists() ? snap.data().status : 'không có đơn'}).`);
+      }
+      setOrders(prev => prev.map(o => o.id === orderId ? { ...o, ...updates } : o));
     } catch (err) {
-      console.warn('Lỗi cập nhật trạng thái đơn hàng trên Firestore:', err);
+      console.error('Lỗi cập nhật trạng thái đơn hàng trên Firestore:', err);
+      // Hoàn tác state lạc quan để UI không hiển thị trạng thái giả
+      setOrders(prev => prev.map(o => o.id === orderId ? { ...o, status: prevStatus, paymentStatus: prevPaymentStatus } : o));
+      throw new Error(err?.code === 'permission-denied'
+        ? 'Firebase từ chối ghi (permission-denied). Đăng xuất rồi đăng nhập lại bằng mật khẩu admin@tavykorea.vn.'
+        : (err?.message || 'Không ghi được trạng thái lên Firestore'));
     }
   };
 

@@ -11,6 +11,7 @@ const ProductsTab = () => {
   const [onlySelling, setOnlySelling] = useState(true);
   const [editing, setEditing] = useState(null); // { sku, form, isNew }
   const [msg, setMsg] = useState('');
+  const [errMsg, setErrMsg] = useState('');
   const [saving, setSaving] = useState(false);
 
   const sellingCount = useMemo(() => products.filter(isSelling).length, [products]);
@@ -53,9 +54,9 @@ const ProductsTab = () => {
         description: f.description.trim()
       };
       if (editing.isNew) {
-        addProduct({ ...payload, goodsNo: f.sku.trim() || `SP-${Date.now()}`, isPublished: true, status: 'published', category: 'cosmetics' });
+        await addProduct({ ...payload, goodsNo: f.sku.trim() || `SP-${Date.now()}`, isPublished: true, status: 'published', category: 'cosmetics' });
       } else {
-        updateProduct(editing.sku, payload);
+        await updateProduct(editing.sku, payload);
       }
       setEditing(null);
       setMsg('Đã lưu sản phẩm.');
@@ -66,18 +67,28 @@ const ProductsTab = () => {
     }
   };
 
-  const remove = () => {
+  const remove = async () => {
     if (!editing || editing.isNew) return;
     if (!window.confirm('Xoá sản phẩm này khỏi web?')) return;
-    deleteProduct(editing.sku);
-    setEditing(null);
-    setMsg('Đã xoá sản phẩm.');
+    try {
+      await deleteProduct(editing.sku);
+      setEditing(null);
+      setMsg('Đã xoá sản phẩm.');
+    } catch (e) {
+      setMsg(e?.message || 'Không xoá được sản phẩm.');
+    }
   };
 
-  const toggleSell = (p) => {
+  const toggleSell = async (p) => {
     const sku = productSku(p);
     const next = !isSelling(p);
-    updateProduct(sku, { isPublished: next, isActive: next, status: next ? 'published' : 'hidden' });
+    setMsg('');
+    setErrMsg('');
+    try {
+      await updateProduct(sku, { isPublished: next, isActive: next, status: next ? 'published' : 'hidden' });
+    } catch (e) {
+      setErrMsg(e?.message || 'Không đổi được trạng thái bán.');
+    }
   };
 
   return (
@@ -93,6 +104,7 @@ const ProductsTab = () => {
       </div>
 
       {msg && <div style={{ fontSize: 12.5, color: 'var(--am-ok)' }}>{msg}</div>}
+      {errMsg && <div style={{ fontSize: 12.5, color: 'var(--am-danger)' }}>{errMsg}</div>}
       {list.length === 0 && <div className="am-empty">Không có sản phẩm phù hợp.</div>}
 
       <div className="am-card" style={{ overflow: 'hidden' }}>
