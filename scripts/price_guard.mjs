@@ -48,7 +48,7 @@ const telegram = async (text) => {
 };
 
 if (process.argv.includes('--test')) {
-  await telegram('✅ <b>Price guard</b> đã bật (30 phút/lần).');
+  await telegram('✅ <b>가격 가드</b> 활성화 (30분 주기)');
   console.log('test sent');
   process.exit(0);
 }
@@ -95,7 +95,7 @@ try {
   const r = await fetch(`${API}/health`, { signal: AbortSignal.timeout(8000) });
   h = await r.json();
 } catch (e) {
-  alerts.push(`price-api không phản hồi: ${e.message}`);
+  alerts.push(`가격 API 응답 없음: ${e.message}`);
 }
 if (h) {
   const w = h.oyWorker || {};
@@ -108,20 +108,20 @@ if (h) {
   const dEff = Math.max(0, dReq - dDisc);
   const okRate = dEff ? dOk / dEff : 1;
 
-  if (d429 > 0) alerts.push(`OY 429: +${d429} trong chu kỳ`);
-  if (dEff >= 20 && okRate < 0.95) alerts.push(`OY ok-rate ${Math.round(okRate * 100)}% (${dOk}/${dEff})`);
-  if (!w.alive && (w.queue || 0) > 0) alerts.push(`OY worker chết, còn ${w.queue} SKU trong hàng đợi`);
+  if (d429 > 0) alerts.push(`올리브영 429: 이번 주기 +${d429}건`);
+  if (dEff >= 20 && okRate < 0.95) alerts.push(`올리브영 성공률 ${Math.round(okRate * 100)}% (${dOk}/${dEff})`);
+  if (!w.alive && (w.queue || 0) > 0) alerts.push(`올리브영 워커 중단, 대기 ${w.queue}개`);
   const cov = h.optionsCoverage || {};
-  if (cov.pct != null && cov.pct < 95) alerts.push(`options coverage ${cov.pct}% (${cov.withOptions}/${cov.oy})`);
-  if (h.newestCacheAgeSec != null && h.newestCacheAgeSec > 3600) alerts.push(`cache cũ ${Math.round(h.newestCacheAgeSec / 60)} phút`);
+  if (cov.pct != null && cov.pct < 95) alerts.push(`옵션 커버리지 ${cov.pct}% (${cov.withOptions}/${cov.oy})`);
+  if (h.newestCacheAgeSec != null && h.newestCacheAgeSec > 3600) alerts.push(`캐시 ${Math.round(h.newestCacheAgeSec / 60)}분 경과`);
 
-  if (drift && drift.skuDrift > 5) alerts.push(`giá DB lệch live >10%: ${drift.skuDrift} SKU / ${drift.optDrift} phân loại`);
+  if (drift && drift.skuDrift > 5) alerts.push(`DB 가격 편차 10% 초과: ${drift.skuDrift}개 SKU / ${drift.optDrift}개 옵션`);
 
   fs.mkdirSync(path.dirname(STATE), { recursive: true });
   fs.writeFileSync(STATE, JSON.stringify({ rateLimited: w.rateLimited || 0, requests: w.requests || 0, ok: w.ok || 0, discontinued: w.discontinued || 0, at: Date.now() }));
   log(`ok cache=${h.cacheSize} cov=${cov.pct}% dReq=${dReq} dOk=${dOk} d429=${d429} drift=${drift ? `${drift.skuDrift}sku/${drift.optDrift}opt` : 'n/a'}`);
 
-  if (alerts.length) await telegram(`⚠️ <b>Price guard</b>\n${alerts.map((a) => `• ${a}`).join('\n')}`);
+  if (alerts.length) await telegram(`⚠️ <b>가격 가드</b>\n${alerts.map((a) => `• ${a}`).join('\n')}`);
 }
 if (alerts.length === 0) console.log('OK');
-else { console.log('ALERTS:\n' + alerts.join('\n')); if (!h) await telegram(`⚠️ <b>Price guard</b>\n${alerts.map((a) => `• ${a}`).join('\n')}`); }
+else { console.log('ALERTS:\n' + alerts.join('\n')); if (!h) await telegram(`⚠️ <b>가격 가드</b>\n${alerts.map((a) => `• ${a}`).join('\n')}`); }
