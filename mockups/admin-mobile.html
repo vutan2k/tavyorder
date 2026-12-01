@@ -1,0 +1,563 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>TAVY Admin — Mobile mockup</title>
+<style>
+  :root{
+    --bg:#F5F6F8; --card:#FFFFFF; --text:#0F172A; --muted:#6B7280; --line:#E7EAF0;
+    --accent:#6D28D9; --accent-soft:#F2ECFF; --ok:#059669; --ok-soft:#E7F6EF;
+    --warn:#B45309; --warn-soft:#FEF3C7; --danger:#DC2626; --danger-soft:#FEECEC;
+    --radius:16px;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;padding:0}
+  body{
+    background:#DDE1E6; font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",sans-serif;
+    color:var(--text); display:flex; justify-content:center; padding:0;
+  }
+  .phone{
+    width:390px; height:844px; background:var(--bg); position:relative; overflow:hidden;
+    display:flex; flex-direction:column;
+  }
+  /* ---------- header ---------- */
+  header{
+    position:sticky; top:0; z-index:20; background:rgba(245,246,248,.92);
+    backdrop-filter:saturate(180%) blur(14px); padding:14px 16px 10px;
+    display:flex; align-items:center; justify-content:space-between; gap:10px;
+    border-bottom:1px solid transparent; transition:border-color .2s;
+  }
+  header.scrolled{border-color:var(--line)}
+  .h-title{font-size:22px; font-weight:750; letter-spacing:-.5px; line-height:1.15}
+  .h-sub{font-size:12px; color:var(--muted); margin-top:3px; font-weight:500}
+  .avatar{
+    width:34px; height:34px; border-radius:50%; background:var(--accent); color:#fff;
+    display:grid; place-items:center; font-size:13px; font-weight:700; flex:none;
+  }
+  .icon-btn{
+    width:38px; height:38px; border-radius:12px; border:1px solid var(--line); background:#fff;
+    display:grid; place-items:center; color:var(--text); flex:none;
+  }
+  /* ---------- content ---------- */
+  main{flex:1; overflow-y:auto; -webkit-overflow-scrolling:touch; padding:6px 16px 108px; display:flex; flex-direction:column; gap:14px}
+  .screen{display:none; flex-direction:column; gap:14px; flex:none}
+  .screen.active{display:flex}
+  .card{flex:none; background:var(--card); border-radius:var(--radius); border:1px solid var(--line); box-shadow:0 1px 2px rgba(15,23,42,.04)}
+  .sec-title{font-size:12px; font-weight:700; letter-spacing:.4px; text-transform:uppercase; color:var(--muted); padding:0 2px}
+  /* KPI */
+  .kpi-grid{display:grid; grid-template-columns:1fr 1fr; gap:10px}
+  .kpi{padding:14px; border-radius:var(--radius)}
+  .kpi .label{font-size:11.5px; color:var(--muted); font-weight:600}
+  .kpi .val{font-size:23px; font-weight:760; letter-spacing:-.6px; margin-top:8px; font-variant-numeric:tabular-nums}
+  .kpi .delta{font-size:11px; margin-top:6px; font-weight:600; display:inline-flex; gap:4px; align-items:center}
+  .up{color:var(--ok)} .flat{color:var(--muted)}
+  .kpi.accent{background:var(--accent); border-color:var(--accent)}
+  .kpi.accent .label,.kpi.accent .val,.kpi.accent .delta{color:#fff}
+  .kpi.accent .label{opacity:.72}
+  /* urgent list */
+  .row{display:flex; align-items:center; gap:12px; padding:13px 14px; border-bottom:1px solid var(--line)}
+  .row:last-child{border-bottom:0}
+  .row .main-col{flex:1; min-width:0}
+  .row .t1{font-size:14.5px; font-weight:650; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+  .row .t2{font-size:12px; color:var(--muted); margin-top:3px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+  .right{text-align:right; flex:none}
+  .amount{font-size:14px; font-weight:700; font-variant-numeric:tabular-nums}
+  .amount-sub{font-size:11px; color:var(--muted); margin-top:3px}
+  .pill{display:inline-flex; align-items:center; gap:5px; font-size:11px; font-weight:700; padding:4px 9px; border-radius:999px; white-space:nowrap}
+  .pill .dot{width:5px; height:5px; border-radius:50%; background:currentColor}
+  .pill.ok{background:var(--ok-soft); color:var(--ok)}
+  .pill.warn{background:var(--warn-soft); color:var(--warn)}
+  .pill.danger{background:var(--danger-soft); color:var(--danger)}
+  .pill.muted{background:#F1F3F6; color:#475569}
+  /* search */
+  .search{display:flex; align-items:center; gap:9px; background:#fff; border:1px solid var(--line); border-radius:13px; padding:0 12px; height:46px}
+  .search input{border:0; outline:0; flex:1; font-size:16px; background:transparent; color:var(--text); font-family:inherit}
+  .search input::placeholder{color:#9AA3AF}
+  /* chips */
+  .chips{display:flex; gap:8px; overflow-x:auto; padding:2px 16px 2px 16px; margin:0 -16px; scrollbar-width:none}
+  .chips::-webkit-scrollbar{display:none}
+  .chip{font-size:13px; font-weight:650; padding:9px 14px; border-radius:999px; background:#fff; border:1px solid var(--line); color:#475569; white-space:nowrap; flex:none}
+  .chip.on{background:#111827; border-color:#111827; color:#fff}
+  /* order card */
+  .order{padding:14px}
+  .o-top{display:flex; flex:none; justify-content:space-between; align-items:flex-start; gap:10px}
+  .o-code{font-size:11.5px; font-weight:700; color:var(--muted); letter-spacing:.3px; font-variant-numeric:tabular-nums}
+  .o-name{font-size:15.5px; font-weight:700; margin-top:4px; letter-spacing:-.2px}
+  .o-meta{font-size:12.5px; color:var(--muted); margin-top:4px}
+  .o-foot{display:flex; justify-content:space-between; align-items:center; margin-top:12px; padding-top:11px; border-top:1px dashed var(--line)}
+  .o-thumbs{display:flex; gap:6px}
+  .thumb{width:30px; height:30px; border-radius:8px; background:#EDE9FE; border:1px solid #DDD6FE; display:grid; place-items:center; font-size:11px; color:var(--accent)}
+  /* detail */
+  .back-row{display:flex; align-items:center; gap:8px; padding:2px 0 0}
+  .link{font-size:14px; font-weight:600; color:var(--accent); background:none; border:0; padding:6px 0; display:inline-flex; align-items:center; gap:5px}
+  .detail-head{padding:16px}
+  .detail-head .code{font-size:11.5px; color:var(--muted); font-weight:700; letter-spacing:.3px}
+  .detail-head .name{font-size:20px; font-weight:750; letter-spacing:-.4px; margin-top:5px}
+  .detail-head .o-phone{font-size:13.5px; color:var(--muted); margin-top:5px; font-variant-numeric:tabular-nums}
+  .detail-head .money{font-size:22px; font-weight:760; letter-spacing:-.6px; margin-top:12px}
+  /* stepper */
+  .steps{display:flex; gap:0; padding:0 10px 14px; scrollbar-width:none}
+  .steps::-webkit-scrollbar{display:none}
+  .step{flex:1; min-width:0; position:relative; text-align:center}
+  .step:not(:last-child):after{content:""; position:absolute; top:9px; left:50%; width:100%; height:2px; background:var(--line); z-index:0}
+  .step.done:not(:last-child):after{background:var(--accent)}
+  .step .dot{width:20px; height:20px; border-radius:50%; background:#fff; border:2px solid var(--line); position:relative; z-index:1; margin:0 auto; display:grid; place-items:center; font-size:9px; color:transparent}
+  .step.done .dot{background:var(--accent); border-color:var(--accent); color:#fff}
+  .step.active .dot{border-color:var(--accent); box-shadow:0 0 0 4px var(--accent-soft)}
+  .step .lbl{font-size:9px; color:var(--muted); margin-top:6px; line-height:1.2}
+  .step.active .lbl{color:var(--text); font-weight:700}
+  /* timeline */
+  .tl{padding:4px 16px 16px}
+  .tl-item{display:flex; gap:11px; position:relative; padding-bottom:16px}
+  .tl-item:last-child{padding-bottom:0}
+  .tl-item:not(:last-child):before{content:""; position:absolute; left:5px; top:14px; bottom:0; width:1.5px; background:var(--line)}
+  .tl-dot{width:11px; height:11px; border-radius:50%; border:2px solid var(--accent); background:#fff; margin-top:2px; flex:none; z-index:1}
+  .tl-item.old .tl-dot{border-color:var(--line)}
+  .tl-t{font-size:13.5px; font-weight:650}
+  .tl-s{font-size:11.5px; color:var(--muted); margin-top:2px}
+  /* evidence */
+  .ev{padding:16px}
+  .ev-grid{display:grid; grid-template-columns:repeat(3,1fr); gap:8px; margin-top:12px}
+  .ev-tile{aspect-ratio:1; border-radius:11px; background:linear-gradient(135deg,#EDE9FE,#F5F3FF); border:1px solid #DDD6FE; display:grid; place-items:center; color:#7C3AED; font-size:11px; font-weight:600}
+  .ev-add{border:1.5px dashed #C4B5FD; background:#FCFBFF; color:var(--accent)}
+  .field{margin-top:12px}
+  .field label{font-size:12px; font-weight:600; color:var(--muted); display:block; margin-bottom:6px}
+  .input{width:100%; height:46px; border:1px solid var(--line); border-radius:11px; padding:0 12px; font-size:16px; font-family:inherit; background:#fff; color:var(--text)}
+  .input::placeholder{color:#9AA3AF; font-size:14px}
+  /* sticky action */
+  .actionbar{
+    position:absolute; left:0; right:0; bottom:64px; padding:10px 16px 12px; z-index:22;
+    background:linear-gradient(to top,#F5F6F8 55%,rgba(245,246,248,0));
+    display:flex; gap:9px;
+  }
+  .btn{height:46px; border-radius:12px; border:0; font-family:inherit; font-size:14.5px; font-weight:700; display:flex; align-items:center; justify-content:center; gap:6px}
+  .btn.primary{background:var(--accent); color:#fff; flex:1}
+  .btn.ghost{background:#fff; color:var(--text); border:1px solid var(--line); padding:0 16px}
+  /* products */
+  .prod{padding:11px 12px; display:flex; gap:11px; align-items:center; border-bottom:1px solid var(--line)}
+  .prod:last-child{border-bottom:0}
+  .prod-img{width:48px; height:48px; border-radius:11px; background:#EEF1F5; flex:none; display:grid; place-items:center; font-size:16px}
+  .prod-main{flex:1; min-width:0}
+  .prod-name{font-size:14px; font-weight:650; line-height:1.3; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden}
+  .prod-sub{font-size:11.5px; color:var(--muted); margin-top:4px}
+  .prod-right{text-align:right; flex:none}
+  .switch{width:40px; height:24px; border-radius:999px; background:var(--accent); position:relative; margin-top:6px}
+  .switch:after{content:""; position:absolute; width:20px; height:20px; border-radius:50%; background:#fff; top:2px; right:2px}
+  .switch.off{background:#D7DCE3}
+  .switch.off:after{right:auto; left:2px}
+  .fab{position:absolute; right:16px; bottom:140px; width:52px; height:52px; border-radius:50%; background:var(--accent); color:#fff; display:grid; place-items:center; box-shadow:0 8px 20px rgba(109,40,217,.3); z-index:21}
+  /* settings */
+  .set-row{display:flex; align-items:center; gap:12px; padding:15px 14px; border-bottom:1px solid var(--line)}
+  .set-row:last-child{border-bottom:0}
+  .set-ic{width:34px; height:34px; border-radius:10px; background:var(--accent-soft); color:var(--accent); display:grid; place-items:center; flex:none}
+  .set-main{flex:1}
+  .set-t{font-size:14.5px; font-weight:650}
+  .set-s{font-size:12px; color:var(--muted); margin-top:2px}
+  .set-v{font-size:14px; font-weight:700; color:var(--muted); font-variant-numeric:tabular-nums}
+  /* tabbar */
+  nav{
+    position:absolute; left:0; right:0; bottom:0; height:64px; padding-bottom:env(safe-area-inset-bottom);
+    background:rgba(255,255,255,.96); backdrop-filter:saturate(180%) blur(18px);
+    border-top:1px solid var(--line); display:grid; grid-template-columns:repeat(4,1fr); z-index:30;
+  }
+  .tab{display:flex; flex-direction:column; align-items:center; justify-content:center; gap:3px; font-size:10px; font-weight:650; color:#94A0B0; border:0; background:none; font-family:inherit}
+  .tab svg{width:22px; height:22px; stroke:currentColor; fill:none; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round}
+  .tab.on{color:var(--accent)}
+  .home-indicator{position:absolute; bottom:7px; left:50%; transform:translateX(-50%); width:134px; height:5px; border-radius:99px; background:#0F172A; opacity:.18; z-index:40}
+</style>
+</head>
+<body>
+<div class="phone">
+
+  <header id="hdr">
+    <div>
+      <div class="h-title" id="hdrTitle">Tổng quát</div>
+      <div class="h-sub" id="hdrSub">Hôm nay, 01/12</div>
+    </div>
+    <div style="display:flex;gap:8px;align-items:center">
+      <button class="icon-btn" aria-label="Thông báo">
+        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M18 8a6 6 0 1 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg>
+      </button>
+      <div class="avatar">T</div>
+    </div>
+  </header>
+
+  <main>
+    <!-- ============ TỔNG QUÁT ============ -->
+    <section class="screen active" id="s-overview">
+      <div class="kpi-grid">
+        <div class="kpi accent">
+          <div class="label">Cọc hôm nay</div>
+          <div class="val">2.450.000</div>
+          <div class="delta">▲ 12% so với hôm qua</div>
+        </div>
+        <div class="kpi">
+          <div class="label">Cọc 7 ngày</div>
+          <div class="val">14.180.000</div>
+          <div class="delta flat">32 đơn có cọc</div>
+        </div>
+        <div class="kpi">
+          <div class="label">Đơn mới</div>
+          <div class="val">9</div>
+          <div class="delta up">▲ 3 so với hôm qua</div>
+        </div>
+        <div class="kpi">
+          <div class="label">Chờ cọc</div>
+          <div class="val">4</div>
+          <div class="delta flat">1 sắp hết hạn</div>
+        </div>
+      </div>
+
+      <div class="sec-title">Cần xử lý gấp</div>
+      <div class="card">
+        <div class="row">
+          <div class="main-col">
+            <div class="t1">Nguyễn Thu Hà</div>
+            <div class="t2">ORD-1796…5523 · chờ xác nhận cọc</div>
+          </div>
+          <div class="right">
+            <div class="amount">1.250.000</div>
+            <div class="amount-sub">3 giờ trước</div>
+          </div>
+        </div>
+        <div class="row">
+          <div class="main-col">
+            <div class="t1">Trần Minh Anh</div>
+            <div class="t2">ORD-1795…1044 · đã mua, chờ đóng kiện</div>
+          </div>
+          <div class="right">
+            <div class="amount">780.000</div>
+            <div class="amount-sub">5 giờ trước</div>
+          </div>
+        </div>
+        <div class="row">
+          <div class="main-col">
+            <div class="t1">Lê Phương Thảo</div>
+            <div class="t2">ORD-1794…8890 · sắp hết hạn cọc 15 phút</div>
+          </div>
+          <div class="right">
+            <span class="pill warn"><span class="dot"></span>Sắp hết hạn</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="sec-title">Đơn theo trạng thái</div>
+      <div class="card" style="padding:14px">
+        <div style="display:flex;height:8px;border-radius:99px;overflow:hidden;gap:2px">
+          <div style="flex:4;background:#94A3B8"></div>
+          <div style="flex:5;background:#7C3AED"></div>
+          <div style="flex:3;background:#A78BFA"></div>
+          <div style="flex:2;background:#C4B5FD"></div>
+          <div style="flex:1;background:#DDD6FE"></div>
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-top:13px">
+          <div style="font-size:12px;color:var(--muted)"><b style="color:var(--text);font-size:13px">4</b> · Chờ cọc</div>
+          <div style="font-size:12px;color:var(--muted)"><b style="color:var(--text);font-size:13px">5</b> · Đã cọc</div>
+          <div style="font-size:12px;color:var(--muted)"><b style="color:var(--text);font-size:13px">3</b> · Đang mua</div>
+          <div style="font-size:12px;color:var(--muted)"><b style="color:var(--text);font-size:13px">2</b> · Đang bay</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ ĐƠN HÀNG ============ -->
+    <section class="screen" id="s-orders">
+      <div class="search">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#94A3B8" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+        <input placeholder="Tìm SĐT hoặc mã đơn" />
+      </div>
+      <div class="chips">
+        <div class="chip on">Tất cả</div>
+        <div class="chip">Chờ cọc</div>
+        <div class="chip">Đã cọc</div>
+        <div class="chip">Đã mua</div>
+        <div class="chip">Đang bay</div>
+        <div class="chip">Đã giao</div>
+      </div>
+
+      <div style="display:flex;flex-direction:column;gap:10px">
+        <div class="card order">
+          <div class="o-top">
+            <div>
+              <div class="o-code">ORD-1796…5523</div>
+              <div class="o-name">Nguyễn Thu Hà</div>
+              <div class="o-meta">0948 048 852 · 3 SP</div>
+            </div>
+            <span class="pill warn"><span class="dot"></span>Chờ cọc</span>
+          </div>
+          <div class="o-foot">
+            <div class="o-thumbs"><div class="thumb">📦</div><div class="thumb">🧾</div></div>
+            <div style="text-align:right"><div class="amount">1.250.000</div><div class="amount-sub">Hết hạn 12:40</div></div>
+          </div>
+        </div>
+
+        <div class="card order">
+          <div class="o-top">
+            <div>
+              <div class="o-code">ORD-1795…1044</div>
+              <div class="o-name">Trần Minh Anh</div>
+              <div class="o-meta">0912 345 678 · 2 SP</div>
+            </div>
+            <span class="pill ok"><span class="dot"></span>Đã cọc</span>
+          </div>
+          <div class="o-foot">
+            <div class="o-thumbs"><div class="thumb">📷</div></div>
+            <div style="text-align:right"><div class="amount">780.000</div><div class="amount-sub">Cọc 300.000</div></div>
+          </div>
+        </div>
+
+        <div class="card order">
+          <div class="o-top">
+            <div>
+              <div class="o-code">ORD-1794…8890</div>
+              <div class="o-name">Lê Phương Thảo</div>
+              <div class="o-meta">0987 654 321 · 1 SP</div>
+            </div>
+            <span class="pill muted"><span class="dot"></span>Đã mua</span>
+          </div>
+          <div class="o-foot">
+            <div class="o-thumbs"><div class="thumb">📹</div><div class="thumb">📷</div></div>
+            <div style="text-align:right"><div class="amount">2.100.000</div><div class="amount-sub">Cọc 700.000</div></div>
+          </div>
+        </div>
+
+        <div class="card order">
+          <div class="o-top">
+            <div>
+              <div class="o-code">ORD-1793…2211</div>
+              <div class="o-name">Phạm Gia Hân</div>
+              <div class="o-meta">0935 861 690 · 4 SP</div>
+            </div>
+            <span class="pill danger"><span class="dot"></span>Đã huỷ</span>
+          </div>
+          <div class="o-foot">
+            <div class="o-thumbs"></div>
+            <div style="text-align:right"><div class="amount" style="color:#94A3B8">1.480.000</div><div class="amount-sub">Quá hạn cọc</div></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ CHI TIẾT ĐƠN ============ -->
+    <section class="screen" id="s-detail">
+      <div class="back-row">
+        <button class="link">‹ Đơn hàng</button>
+      </div>
+
+      <div class="card" style="overflow:hidden">
+        <div class="detail-head">
+          <div class="code">ORD-1796…5523</div>
+          <div class="name">Nguyễn Thu Hà</div>
+          <div class="o-phone">0948 048 852</div>
+          <div class="money">1.250.000 <span style="font-size:12px;font-weight:600;color:var(--muted)">đ</span></div>
+        </div>
+        <div class="steps">
+          <div class="step done"><div class="dot">✓</div><div class="lbl">Chờ cọc</div></div>
+          <div class="step done"><div class="dot">✓</div><div class="lbl">Đã cọc</div></div>
+          <div class="step active"><div class="dot"></div><div class="lbl">Đã duyệt</div></div>
+          <div class="step"><div class="dot"></div><div class="lbl">Mua hàng</div></div>
+          <div class="step"><div class="dot"></div><div class="lbl">Đóng kiện</div></div>
+          <div class="step"><div class="dot"></div><div class="lbl">Đang bay</div></div>
+          <div class="step"><div class="dot"></div><div class="lbl">Kho VN</div></div>
+          <div class="step"><div class="dot"></div><div class="lbl">Đã giao</div></div>
+        </div>
+      </div>
+
+      <div class="sec-title">Bằng chứng gửi khách</div>
+      <div class="card ev">
+        <div style="font-size:13px;color:var(--muted);line-height:1.45">Bill, cân nặng và kiện hàng — khách xem ngay trong trang tra cứu.</div>
+        <div class="ev-grid">
+          <div class="ev-tile">📷 ảnh 1</div>
+          <div class="ev-tile">📷 ảnh 2</div>
+          <div class="ev-tile ev-add">+ Thêm ảnh</div>
+        </div>
+      </div>
+
+      <div class="sec-title">Lịch sử cập nhật</div>
+      <div class="card tl">
+        <div class="tl-item">
+          <div class="tl-dot"></div>
+          <div><div class="tl-t">Đã duyệt đơn</div><div class="tl-s">Hôm nay, 09:42 · admin</div></div>
+        </div>
+        <div class="tl-item old">
+          <div class="tl-dot"></div>
+          <div><div class="tl-t">Đã nhận cọc 300.000đ</div><div class="tl-s">Hôm nay, 08:15 · admin</div></div>
+        </div>
+        <div class="tl-item old">
+          <div class="tl-dot"></div>
+          <div><div class="tl-t">Đơn hàng đã được tạo</div><div class="tl-s">Hôm nay, 08:02 · hệ thống</div></div>
+        </div>
+      </div>
+      <div style="height:12px"></div>
+    </section>
+
+    <!-- ============ SẢN PHẨM ============ -->
+    <section class="screen" id="s-products">
+      <div class="search">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#94A3B8" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+        <input placeholder="Tìm theo tên hoặc mã SP" />
+      </div>
+
+      <div class="card" style="overflow:hidden">
+        <div class="prod">
+          <div class="prod-img">🧴</div>
+          <div class="prod-main">
+            <div class="prod-name">Torriden Dive-In Serum 50ml</div>
+            <div class="prod-sub">225.000đ · còn 12</div>
+          </div>
+          <div class="prod-right">
+            <span class="pill ok" style="font-size:10px"><span class="dot"></span>Đang bán</span>
+            <div class="switch"></div>
+          </div>
+        </div>
+        <div class="prod">
+          <div class="prod-img">🧼</div>
+          <div class="prod-main">
+            <div class="prod-name">Round Lab Dokdo Cleanser 150ml</div>
+            <div class="prod-sub">189.000đ · còn 3</div>
+          </div>
+          <div class="prod-right">
+            <span class="pill warn" style="font-size:10px"><span class="dot"></span>Sắp hết</span>
+            <div class="switch"></div>
+          </div>
+        </div>
+        <div class="prod">
+          <div class="prod-img">☀️</div>
+          <div class="prod-main">
+            <div class="prod-name">Beauty of Joseon Relief Sun 50ml</div>
+            <div class="prod-sub">265.000đ · còn 0</div>
+          </div>
+          <div class="prod-right">
+            <span class="pill muted" style="font-size:10px"><span class="dot"></span>Đã ẩn</span>
+            <div class="switch off"></div>
+          </div>
+        </div>
+        <div class="prod">
+          <div class="prod-img">💧</div>
+          <div class="prod-main">
+            <div class="prod-name">Anua Heartleaf 77% Soothing Toner</div>
+            <div class="prod-sub">315.000đ · còn 8</div>
+          </div>
+          <div class="prod-right">
+            <span class="pill ok" style="font-size:10px"><span class="dot"></span>Đang bán</span>
+            <div class="switch"></div>
+          </div>
+        </div>
+      </div>
+      <div style="font-size:12px;color:var(--muted);text-align:center;padding:2px 0">174 sản phẩm đang bán</div>
+    </section>
+
+    <!-- ============ CÀI ĐẶT ============ -->
+    <section class="screen" id="s-settings">
+      <div class="sec-title">Vận hành</div>
+      <div class="card" style="padding:14px">
+        <div class="field" style="margin-top:0">
+          <label>Phí dịch vụ (%)</label>
+          <input class="input" value="12" />
+        </div>
+        <div class="field">
+          <label>Tỷ giá KRW → VND</label>
+          <input class="input" value="18.4" />
+        </div>
+      </div>
+
+      <div class="sec-title">Thanh toán</div>
+      <div class="card">
+        <div class="set-row">
+          <div class="set-ic">🏦</div>
+          <div class="set-main">
+            <div class="set-t">Ngân hàng nhận cọc</div>
+            <div class="set-s">MB Bank · 0935 861 690</div>
+          </div>
+          <div class="set-v">Sửa</div>
+        </div>
+        <div class="set-row">
+          <div class="set-ic">👤</div>
+          <div class="set-main">
+            <div class="set-t">Chủ tài khoản</div>
+            <div class="set-s">VU VAN TAN</div>
+          </div>
+          <div class="set-v">Sửa</div>
+        </div>
+      </div>
+
+      <div class="sec-title">Tài khoản</div>
+      <div class="card">
+        <div class="set-row">
+          <div class="set-ic">🔒</div>
+          <div class="set-main">
+            <div class="set-t">Đổi mật khẩu admin</div>
+            <div class="set-s">Đăng nhập gần nhất: hôm nay</div>
+          </div>
+          <div class="set-v">›</div>
+        </div>
+        <div class="set-row">
+          <div class="set-ic" style="background:var(--danger-soft);color:var(--danger)">↪</div>
+          <div class="set-main">
+            <div class="set-t" style="color:var(--danger)">Đăng xuất</div>
+            <div class="set-s">Kết thúc phiên trên thiết bị này</div>
+          </div>
+          <div class="set-v"></div>
+        </div>
+      </div>
+      <div style="font-size:11.5px;color:var(--muted);text-align:center;padding:6px 0">TAVY Admin · phiên bản mobile</div>
+    </section>
+  </main>
+
+  <!-- action bar chỉ hiện ở chi tiết -->
+  <div class="actionbar" id="actionbar" style="display:none">
+    <button class="btn ghost">Đổi trạng thái</button>
+    <button class="btn primary">Lưu ảnh bằng chứng</button>
+  </div>
+
+  <div class="fab" id="fab" style="display:none" aria-label="Thêm sản phẩm">
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+  </div>
+
+  <nav>
+    <button class="tab on" data-tab="overview">
+      <svg viewBox="0 0 24 24"><rect x="3" y="3" width="7.5" height="7.5" rx="2"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="2"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="2"/><rect x="13.5" y="13.5" width="7.5" height="7.5" rx="2"/></svg>
+      Tổng quát
+    </button>
+    <button class="tab" data-tab="orders">
+      <svg viewBox="0 0 24 24"><path d="M6 3h9l3 3v15H6z"/><path d="M9 9h6M9 13h6M9 17h4"/></svg>
+      Đơn hàng
+    </button>
+    <button class="tab" data-tab="products">
+      <svg viewBox="0 0 24 24"><path d="M20 7 12 3 4 7v10l8 4 8-4z"/><path d="M4 7l8 4 8-4M12 21V11"/></svg>
+      Sản phẩm
+    </button>
+    <button class="tab" data-tab="settings">
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.6 1.6 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.6 1.6 0 0 0-1.8-.3 1.6 1.6 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1A1.6 1.6 0 0 0 9 19.4a1.6 1.6 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.6 1.6 0 0 0 .3-1.8 1.6 1.6 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1A1.6 1.6 0 0 0 4.6 9a1.6 1.6 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.6 1.6 0 0 0 1.8.3H9a1.6 1.6 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.6 1.6 0 0 0 1 1.5 1.6 1.6 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.6 1.6 0 0 0-.3 1.8V9c.2.6.7 1 1.5 1H21a2 2 0 1 1 0 4h-.1a1.6 1.6 0 0 0-1.5 1z"/></svg>
+      Cài đặt
+    </button>
+  </nav>
+  <div class="home-indicator"></div>
+</div>
+
+<script>
+  const titles = {
+    overview: ['Tổng quát', 'Hôm nay, 01/12'],
+    orders: ['Đơn hàng', '9 đơn hôm nay'],
+    detail: ['Chi tiết đơn', 'ORD-1796…5523'],
+    products: ['Sản phẩm', '174 đang bán'],
+    settings: ['Cài đặt', 'Vận hành & thanh toán']
+  };
+  function show(name){
+    document.querySelectorAll('.screen').forEach(s => s.classList.toggle('active', s.id === 's-' + name));
+    document.querySelectorAll('.tab').forEach(t => t.classList.toggle('on', t.dataset.tab === (name === 'detail' ? 'orders' : name)));
+    document.getElementById('hdrTitle').textContent = titles[name][0];
+    document.getElementById('hdrSub').textContent = titles[name][1];
+    document.getElementById('actionbar').style.display = name === 'detail' ? 'flex' : 'none';
+    document.getElementById('fab').style.display = name === 'products' ? 'grid' : 'none';
+    document.querySelector('main').scrollTop = 0;
+  }
+  document.querySelectorAll('.tab').forEach(t => t.addEventListener('click', () => show(t.dataset.tab)));
+  document.querySelector('#s-orders .order').addEventListener('click', () => show('detail'));
+  document.querySelector('#s-detail .link').addEventListener('click', () => show('orders'));
+  window.addEventListener('scroll', () => {
+    document.getElementById('hdr').classList.toggle('scrolled', window.scrollY > 4);
+  });
+</script>
+</body>
+</html>

@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useContext } from 'react';
+import React, { useContext, useState, useMemo, useEffect, useRef } from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
 import SITE_URL from '../utils/siteUrl';
 import { Helmet } from 'react-helmet-async';
@@ -57,6 +57,34 @@ const dedupeImageList = (urls) => {
   return result;
 };
 
+function PriceSpinner({ size = 20, color = 'currentColor' }) {
+  const dots = 8;
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      role="status"
+      aria-label="Đang tải"
+      style={{ animation: 'tavy-spin 1s linear infinite', flexShrink: 0 }}
+    >
+      {Array.from({ length: dots }).map((_, i) => {
+        const a = (i / dots) * Math.PI * 2;
+        return (
+          <circle
+            key={i}
+            cx={12 + Math.cos(a) * 8}
+            cy={12 + Math.sin(a) * 8}
+            r={i === 0 ? 2 : 1.7}
+            fill={color}
+            opacity={0.18 + (i / dots) * 0.82}
+          />
+        );
+      })}
+    </svg>
+  );
+}
+
 export default function ProductDetailPage() {
   const { slug } = useParams();
   const navigate = useNavigate();
@@ -75,6 +103,7 @@ export default function ProductDetailPage() {
   const [activeImageIndex, setActiveImageIndex] = useState(0);
   const [copiedLink, setCopiedLink] = useState(false);
   const [sourceUrl, setSourceUrl] = useState('');
+  const lastAddRef = useRef(0);
 
   // Link nguồn để khách tự đối chiếu giá (OY hoặc mall).
   useEffect(() => {
@@ -199,7 +228,11 @@ export default function ProductDetailPage() {
 
   // Gate 1: giá live từ price-api (không fallback giá DB khi cào fail)
   const live = useLivePrice(product);
-  const liveOk = live.status === 'ok' && Number(live.won) > 0;
+  // Demo (chỉ dev): ?demo=loading | failed để xem trạng thái, không ảnh hưởng production.
+  const demoParam = import.meta.env.DEV ? new URLSearchParams(window.location.search).get('demo') : null;
+  const liveStatus = demoParam === 'loading' || demoParam === 'failed' ? demoParam : live.status;
+  const priceLoading = liveStatus === 'loading';
+  const liveOk = liveStatus === 'ok' && Number(live.won) > 0;
   // Sản phẩm có phân loại: khớp giá live vào phân loại gần nhất (sai lệch ≤10%)
   const liveMatchedOptionIdx = useMemo(() => {
     if (!liveOk) return -1;
@@ -248,13 +281,24 @@ export default function ProductDetailPage() {
   const effectiveOriginalWon = activeLiveOption && Number(activeLiveOption.op) > 0
     ? Number(activeLiveOption.op)
     : (liveAppliesToActive && Number(live.originWon) > 0 ? Number(live.originWon) : activeOriginalWonPrice);
-  const priceUnavailable = live.status === 'failed';
-  const priceMismatch = live.status === 'mismatch';
+  const priceUnavailable = liveStatus === 'failed';
+  const priceMismatch = liveStatus === 'mismatch';
   const priceSoldOut = activeLiveOption ? liveOptionSoldOut : (liveOk && !hasOptions && Boolean(live.soldOut));
   const isArchivedProduct = product?.status === 'archived' || product?.isActive === false || Boolean(product?.archivedAt);
   const isUnsellableProduct = product?.isSellable === false;
   const priceBlocked = priceUnavailable || priceMismatch;
-  const canBuy = !isArchivedProduct && !isUnsellableProduct && live.status === 'ok' && !isCurrentOptionSoldOut && !priceBlocked && !priceSoldOut;
+  const canBuy = !isArchivedProduct && !isUnsellableProduct && liveStatus === 'ok' && !isCurrentOptionSoldOut && !priceBlocked && !priceSoldOut;
+  const productSoldOut = Boolean(
+    product?.is_sold_out || product?.isSoldOut ||
+    product?.status === 'out_of_stock' || product?.status === 'sold_out'
+  );
+  const soldOutNow = isCurrentOptionSoldOut || priceSoldOut || productSoldOut;
+  const actionLabel = isArchivedProduct ? 'Ngừng bán'
+    : priceLoading ? 'Đang kiểm tra giá'
+    : soldOutNow ? 'Hết hàng'
+    : priceBlocked ? 'Tạm khóa giá'
+    : isUnsellableProduct ? 'Tạm ngừng bán'
+    : liveOk ? 'Thêm vào giỏ hàng' : 'Tạm ngừng bán';
 
   const calculatedVnd = Math.round(effectiveWonPrice * effectiveKrwRate);
   const calculatedOriginalVnd = effectiveOriginalWon > 0 ? Math.round(effectiveOriginalWon * effectiveKrwRate) : 0;
@@ -298,6 +342,9 @@ export default function ProductDetailPage() {
 
   // Thêm vào giỏ hàng
   const handleAddToCart = (shouldRedirect = false) => {
+    // Chống double-tap: 1 lần thêm trong 700ms
+    if (Date.now() - lastAddRef.current < 700) return;
+    lastAddRef.current = Date.now();
     if (!product || !canBuy) {
       if (showToast && product) {
         showToast(priceMismatch ? 'Giá nguồn đang lệch, tạm khóa để kiểm tra.' : priceUnavailable ? 'Không lấy được giá hiện tại, tạm khóa đặt hàng.' : 'Sản phẩm tạm hết hàng.', 'error');
@@ -613,50 +660,56 @@ export default function ProductDetailPage() {
             <div style={{ 
               backgroundColor: 'var(--card-bg, #FFFFFF)', 
               padding: '16px', 
-              borderRadius: '12px', 
+              borderRadius: 'var(--radius-md, 12px)', 
               border: '1px solid var(--border-color, #E4E4E7)', 
               marginBottom: '20px',
-              boxShadow: '0 2px 6px rgba(0,0,0,0.02)'
-            }}>
-              <div style={{ display: 'flex', alignItems: 'baseline', gap: '12px', flexWrap: 'wrap' }}>
-                <span style={{ fontSize: '1.75rem', fontWeight: 800, color: 'var(--text-dark, #000000)' }}>
-                  {formatVnd(calculatedVnd)}
-                </span>
-                {hasDiscount && (
-                  <span style={{ fontSize: '1rem', textDecoration: 'line-through', color: 'var(--text-muted, #71717A)' }}>
-                    {formatVnd(calculatedOriginalVnd)}
+              boxShadow: 'var(--shadow-sm, 0 2px 8px rgba(0,0,0,0.04))'
+            }}
+            aria-live="polite">
+              {priceLoading ? (
+                <div style={{ display: 'flex', alignItems: 'center', gap: '10px', minHeight: '44px' }}>
+                  <PriceSpinner size={22} color="var(--text-light, #71717A)" />
+                  <span style={{ fontSize: '1rem', fontWeight: 600, color: 'var(--text-muted, #52525B)' }}>
+                    Đang kiểm tra giá…
                   </span>
-                )}
-              </div>
-              <div style={{ fontSize: '0.76rem', color: 'var(--text-muted, #71717A)', marginTop: '4px' }}>
-                Giá gốc tại Hàn: <strong>{formatKrw(effectiveWonPrice)}</strong>
-                {sourceUrl && (
-                  <>
-                    {' · '}
-                    <a
-                      href={sourceUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      style={{ color: 'var(--text-dark, #111827)', textDecoration: 'underline', textUnderlineOffset: '2px' }}
-                    >
-                      Xem trên {String(product?.goodsNo || product?.id || '').startsWith('A') ? 'Olive Young' : 'Lotte'} ↗
-                    </a>
-                  </>
-                )}
-              </div>
-
-              {live.status === 'loading' && (
-                <div style={{ fontSize: '0.74rem', color: 'var(--text-muted, #71717A)', marginTop: '8px' }}>
-                  Đang kiểm tra giá hiện tại…
                 </div>
+              ) : (
+                <>
+                  <div style={{ display: 'flex', alignItems: 'baseline', gap: '12px', flexWrap: 'wrap', minHeight: '44px' }}>
+                    <span style={{ fontSize: '1.75rem', fontWeight: 800, color: 'var(--text-dark, #000000)', fontVariantNumeric: 'tabular-nums', transition: 'opacity 0.15s ease' }}>
+                      {formatVnd(calculatedVnd)}
+                    </span>
+                    {hasDiscount && (
+                      <span style={{ fontSize: '1rem', textDecoration: 'line-through', color: 'var(--text-muted, #71717A)', fontVariantNumeric: 'tabular-nums' }}>
+                        {formatVnd(calculatedOriginalVnd)}
+                      </span>
+                    )}
+                  </div>
+                  <div style={{ fontSize: '0.76rem', color: 'var(--text-muted, #71717A)', marginTop: '4px' }}>
+                    Giá gốc tại Hàn: <strong>{formatKrw(effectiveWonPrice)}</strong>
+                    {sourceUrl && (
+                      <>
+                        {' · '}
+                        <a
+                          href={sourceUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          style={{ color: 'var(--text-dark, #111827)', textDecoration: 'underline', textUnderlineOffset: '2px' }}
+                        >
+                          Xem trên {String(product?.goodsNo || product?.id || '').startsWith('A') ? 'Olive Young' : 'Lotte'} ↗
+                        </a>
+                      </>
+                    )}
+                  </div>
+                </>
               )}
 
-              {liveOk && !priceSoldOut && (
-                <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '0.74rem', color: '#059669', marginTop: '8px' }}>
-                  <span style={{ width: '6px', height: '6px', borderRadius: '50%', backgroundColor: '#10B981', display: 'inline-block' }} />
+              {liveOk && !soldOutNow && (
+                <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '0.74rem', color: liveAppliesToActive ? '#059669' : 'var(--text-light, #71717A)', marginTop: '8px' }}>
+                  <span style={{ width: '6px', height: '6px', borderRadius: '50%', backgroundColor: liveAppliesToActive ? '#10B981' : 'var(--text-light, #A1A1AA)', display: 'inline-block' }} />
                   {liveAppliesToActive
                     ? `Giá trực tiếp · ${liveAgeText}`
-                    : `Đã kiểm tra giá niêm yết ${formatKrw(Number(live.won))} · ${liveAgeText}`}
+                    : `Giá theo phân loại đã chọn · ${liveAgeText || 'vừa cập nhật'}`}
                 </div>
               )}
 
@@ -814,6 +867,8 @@ export default function ProductDetailPage() {
                             <span style={{ fontSize: '0.76rem', fontWeight: 700, color: '#EF4444' }}>
                               Hết hàng
                             </span>
+                          ) : priceLoading ? (
+                            <span style={{ fontSize: '0.8rem', color: 'var(--text-light, #71717A)', letterSpacing: '2px' }}>···</span>
                           ) : (
                             <>
                               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: '4px' }}>
@@ -839,54 +894,23 @@ export default function ProductDetailPage() {
               </div>
             )}
 
-            {/* Nút Hành Động */}
-            <div style={{ display: 'flex', gap: '12px', marginBottom: '28px', flexWrap: 'wrap' }}>
+            {/* Nút Hành Động — 1 nút duy nhất, nhãn theo trạng thái giá */}
+            <div style={{ marginBottom: '28px' }}>
               <button
                 type="button"
                 disabled={!canBuy}
                 onClick={() => handleAddToCart(false)}
-                style={{
-                  flex: '1 1 180px',
-                  backgroundColor: !canBuy ? '#F3F4F6' : 'var(--bg-white, #FFFFFF)',
-                  color: !canBuy ? '#9CA3AF' : 'var(--text-dark, #000000)',
-                  border: !canBuy ? '2px solid #E5E7EB' : '2px solid var(--text-dark, #000000)',
-                  padding: '12px 20px',
-                  borderRadius: '10px',
-                  fontWeight: 700,
-                  fontSize: '0.92rem',
-                  cursor: !canBuy ? 'not-allowed' : 'pointer',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  gap: '8px',
-                  transition: 'all 0.2s ease'
-                }}
+                className="tavy-buy-btn"
               >
-                <ShoppingBag size={18} /> {!canBuy ? (isArchivedProduct ? 'Ngừng Bán' : isUnsellableProduct ? 'Chưa Có Nguồn Giá' : priceBlocked ? 'Tạm Khóa Giá' : 'Tạm Hết Hàng') : 'Thêm Vào Giỏ'}
-              </button>
-
-              <button
-                type="button"
-                disabled={!canBuy}
-                onClick={() => handleAddToCart(true)}
-                style={{
-                  flex: '1 1 200px',
-                  backgroundColor: !canBuy ? '#E5E7EB' : 'var(--text-dark, #000000)',
-                  color: !canBuy ? '#9CA3AF' : 'var(--bg-white, #FFFFFF)',
-                  border: 'none',
-                  padding: '12px 20px',
-                  borderRadius: '10px',
-                  fontWeight: 700,
-                  fontSize: '0.92rem',
-                  cursor: !canBuy ? 'not-allowed' : 'pointer',
-                  boxShadow: !canBuy ? 'none' : '0 4px 14px rgba(0, 0, 0, 0.18)',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  gap: '8px'
-                }}
-              >
-                {!canBuy ? (isArchivedProduct ? 'Ngừng Bán' : isUnsellableProduct ? 'Chưa Có Nguồn Giá' : priceBlocked ? 'Tạm Khóa Giá' : 'Hết Hàng') : 'Mua Ngay'}
+                {priceLoading ? (
+                  <>
+                    <PriceSpinner size={18} /> Đang kiểm tra giá…
+                  </>
+                ) : (
+                  <>
+                    <ShoppingBag size={18} /> {actionLabel}
+                  </>
+                )}
               </button>
             </div>
 

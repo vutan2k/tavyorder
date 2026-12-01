@@ -8,7 +8,7 @@ import {
 import { ORDER_STEPS, getStatusConfig } from '../../data/orderStatuses';
 import { calculateStepProgress, getProofBadges } from '../../services/guestTrackingService';
 import { getOrderTotalVnd, formatVnd } from '../../utils/priceCalculator';
-import { getEmbedVideoUrl, getDirectImageUrl } from '../../utils/videoUrlHelper';
+import { getDirectImageUrl } from '../../utils/videoUrlHelper';
 import ProofMediaModal from './ProofMediaModal';
 
 /**
@@ -26,7 +26,6 @@ export default function GuestOrderStatusCard({
 }) {
   const [copiedCode, setCopiedCode] = useState('');
   const [activeMedia, setActiveMedia] = useState(null);
-  const [activeInlineVideo, setActiveInlineVideo] = useState('pov');
   const stepperRef = useRef(null);
 
   // Tự cuộn stepper để bước hiện tại nằm giữa khung trên mobile
@@ -615,104 +614,8 @@ export default function GuestOrderStatusCard({
             borderBottom: '1px solid var(--border-color, #ECE7F0)'
           }}
         >
-        {/* Showcase các bằng chứng minh bạch (Video mua hàng & Bill mua hàng) */}
-        <div style={{
-          display: 'grid',
-          gridTemplateColumns: (proofData.povVideoUrl || proofData.packingVideoUrl) && proofData.receiptImageUrl
-            ? 'repeat(auto-fit, minmax(310px, 1fr))'
-            : '1fr',
-          gap: '16px',
-          maxWidth: (proofData.povVideoUrl || proofData.packingVideoUrl) && proofData.receiptImageUrl ? '820px' : '520px',
-          margin: '0 auto 16px auto',
-          alignItems: 'stretch'
-        }}>
-          {/* Card 1: Video mua hàng */}
-          {(proofData.povVideoUrl || proofData.packingVideoUrl) && (
-            <div style={{
-              borderRadius: '14px',
-              overflow: 'hidden',
-              border: '1px solid var(--border-color, #E2E8F0)',
-              backgroundColor: 'var(--card-bg, #FFFFFF)',
-              boxShadow: '0 2px 10px rgba(0, 0, 0, 0.05)',
-              display: 'flex',
-              flexDirection: 'column'
-            }}>
-              {/* Header Video */}
-              <div style={{
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                padding: '10px 14px',
-                backgroundColor: 'var(--bg-subtle-purple, #FAF9F6)',
-                borderBottom: '1px solid var(--border-color, #EAE6DF)'
-              }}>
-                <span style={{ display: 'flex', alignItems: 'center', gap: '7px', fontSize: '0.86rem', fontWeight: 700, color: 'var(--text-dark, #1F2937)' }}>
-                  <Video size={16} style={{ color: 'var(--purple-primary, #000000)' }} />
-                  Video mua hàng
-                </span>
-                {proofData.povVideoUrl && proofData.packingVideoUrl && (
-                  <div style={{ display: 'flex', gap: '4px', backgroundColor: '#F3F4F6', padding: '2px', borderRadius: '8px' }}>
-                    <button
-                      type="button"
-                      onClick={() => setActiveInlineVideo('pov')}
-                      style={{
-                        background: activeInlineVideo !== 'packing' ? 'var(--purple-primary, #000000)' : 'transparent',
-                        color: activeInlineVideo !== 'packing' ? '#FFFFFF' : '#6B7280',
-                        border: 'none',
-                        borderRadius: '6px',
-                        padding: '3px 8px',
-                        fontSize: '0.72rem',
-                        fontWeight: 700,
-                        cursor: 'pointer'
-                      }}
-                    >
-                      Store
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setActiveInlineVideo('packing')}
-                      style={{
-                        background: activeInlineVideo === 'packing' ? '#DB2777' : 'transparent',
-                        color: activeInlineVideo === 'packing' ? '#FFFFFF' : '#6B7280',
-                        border: 'none',
-                        borderRadius: '6px',
-                        padding: '3px 8px',
-                        fontSize: '0.72rem',
-                        fontWeight: 700,
-                        cursor: 'pointer'
-                      }}
-                    >
-                      Đóng kiện
-                    </button>
-                  </div>
-                )}
-              </div>
-
-              {/* Embedded Player */}
-              <div style={{
-                position: 'relative',
-                width: '100%',
-                paddingTop: '56.25%',
-                backgroundColor: '#000',
-                flex: 1
-              }}>
-                <iframe
-                  src={getEmbedVideoUrl(activeInlineVideo === 'packing' && proofData.packingVideoUrl ? proofData.packingVideoUrl : proofData.povVideoUrl)}
-                  title="Video mua hàng trực tiếp"
-                  allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                  allowFullScreen
-                  style={{
-                    position: 'absolute',
-                    top: 0,
-                    left: 0,
-                    width: '100%',
-                    height: '100%',
-                    border: 'none'
-                  }}
-                />
-              </div>
-            </div>
-          )}
+        {/* Bill mua hàng (nếu có) */}
+        <div style={{ maxWidth: '520px', margin: '0 auto 16px auto' }}>
 
           {/* Card 2: Bill mua hàng */}
           {proofData.receiptImageUrl && (
@@ -819,40 +722,6 @@ export default function GuestOrderStatusCard({
         )}
 
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: '10px', alignItems: 'center', justifyContent: 'center' }}>
-
-          {/* Packing Video Button */}
-          {proofData.packingVideoUrl ? (
-            <button
-              onClick={() =>
-                setActiveMedia({
-                  type: 'video',
-                  badgeType: 'packing_video',
-                  url: proofData.packingVideoUrl,
-                  title: `Video Đóng Kiện & Cân Nặng — Đơn ${order.customerPhone || order.id.replace(/^ORD-?/i, '')}`,
-                  subtitle: 'Bọc chống sốc 3 lớp, kiểm tra seal và niêm phong tại kho Seoul'
-                })
-              }
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '7px',
-                padding: '8px 16px',
-                borderRadius: '10px',
-                backgroundColor: '#FCE7F3',
-                color: '#DB2777',
-                border: '1px solid #EC4899',
-                fontWeight: 700,
-                fontSize: '0.82rem',
-                cursor: 'pointer',
-                transition: 'all 0.2s ease',
-                boxShadow: '0 2px 4px rgba(219, 39, 119, 0.12)'
-              }}
-              onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = '#FBCFE8')}
-              onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = '#FCE7F3')}
-            >
-              <PackageCheck size={16} /> Xem Video Đóng Gói
-            </button>
-          ) : null}
 
           {/* Package Weight Badge */}
           {proofData.packageWeightKg != null && (

@@ -13,9 +13,6 @@ export default function Footer() {
                 alt="TAVY Logo"
                 style={{ height: '48px', width: 'auto', display: 'block', objectFit: 'contain' }}
               />
-              <span style={{ fontSize: '0.82rem', fontWeight: 800, color: 'var(--purple-primary)', letterSpacing: '2px', textTransform: 'uppercase' }}>
-                KOREA
-              </span>
             </Link>
             <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)', lineHeight: '1.6', marginBottom: '20px' }}>
               TAVY - Hệ thống mua hộ & phân phối Mỹ phẩm Olive Young, Thực phẩm chức năng & Thuốc nội địa Hàn Quốc chính hãng 100% cho người Việt.

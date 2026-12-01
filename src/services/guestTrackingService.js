@@ -196,9 +196,7 @@ export function getProofBadges(order) {
   if (!order || typeof order !== 'object') {
     return {
       hasProof: false,
-      povVideoUrl: null,
       receiptImageUrl: null,
-      packingVideoUrl: null,
       packageWeightKg: null,
       flightCode: null,
       trackingCode: null,
@@ -208,11 +206,9 @@ export function getProofBadges(order) {
     };
   }
 
-  const povVideoUrl = order.povVideoUrl || null;
   const receiptImageUrl = order.receiptImageUrl || order.billImageUrl || null;
-  const packingVideoUrl = order.packingVideoUrl || null;
   const proofImages = Array.isArray(order.proofImages)
-    ? order.proofImages.filter((u) => typeof u === 'string' && /^https?:\/\//i.test(u))
+    ? order.proofImages.filter((u) => typeof u === 'string' && /^(https?:\/\/|data:image\/)/i.test(u))
     : [];
   const packageWeightKg = order.packageWeightKg != null ? order.packageWeightKg : null;
   const flightCode = order.flightCode || null;
@@ -221,19 +217,6 @@ export function getProofBadges(order) {
   const domesticTrackingCode = order.domesticTrackingCode || null;
 
   const badges = [];
-
-  if (povVideoUrl) {
-    badges.push({
-      id: 'pov_video',
-      type: 'video',
-      label: 'Video POV Store',
-      url: povVideoUrl,
-      icon: 'Video',
-      color: '#7C3AED',
-      bgColor: '#F3E8FF',
-      borderColor: '#8B5CF6'
-    });
-  }
 
   if (receiptImageUrl) {
     badges.push({
@@ -260,19 +243,6 @@ export function getProofBadges(order) {
       borderColor: '#9CA3AF'
     });
   });
-
-  if (packingVideoUrl) {
-    badges.push({
-      id: 'packing_video',
-      type: 'video',
-      label: 'Video Đóng Kiện',
-      url: packingVideoUrl,
-      icon: 'PackageCheck',
-      color: '#DB2777',
-      bgColor: '#FCE7F3',
-      borderColor: '#EC4899'
-    });
-  }
 
   if (packageWeightKg != null && packageWeightKg !== '') {
     badges.push({
@@ -331,9 +301,7 @@ export function getProofBadges(order) {
 
   return {
     hasProof,
-    povVideoUrl,
     receiptImageUrl,
-    packingVideoUrl,
     proofImages,
     packageWeightKg,
     flightCode,

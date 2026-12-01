@@ -4,7 +4,7 @@ import { AppContext } from '../context/AppContext';
 import {
   Package, ArrowLeft, ShoppingBag,
   Copy, Check, CreditCard, ExternalLink,
-  Video, PackageCheck, FileText, Plane, ShieldCheck,
+   FileText, Plane, ShieldCheck,
   Truck, Scale, Info, Play, X, Zap, MessageSquare
 } from 'lucide-react';
 import ProductDetailModal from '../components/ProductDetailModal';
@@ -431,7 +431,7 @@ export default function OrdersPage() {
                 </div>
 
                 {/* PROOF HUB (BẰNG CHỨNG MUA HÀNG & ĐÓNG GÓI) */}
-                {(order.povVideoUrl || order.receiptImageUrl || order.packingVideoUrl || order.packageWeightKg || order.flightCode || order.domesticTrackingCode) && (
+                {(order.receiptImageUrl || order.proofImages?.length || order.packageWeightKg || order.flightCode || order.domesticTrackingCode) && (
                   <div style={{
                     padding: '18px 24px',
                     backgroundColor: 'var(--bg-subtle-purple, #F7F4EB)',
@@ -450,30 +450,6 @@ export default function OrdersPage() {
                     </div>
 
                     <div style={{ display: 'flex', flexWrap: 'wrap', gap: '10px' }}>
-                      {/* Nút xem Video POV Mua hàng */}
-                      {order.povVideoUrl && (
-                        <button
-                          onClick={() => setActiveMediaModal({ type: 'video', url: order.povVideoUrl, title: 'Video POV Mua Hàng tại Hàn Quốc' })}
-                          style={{
-                            display: 'inline-flex',
-                            alignItems: 'center',
-                            gap: '6px',
-                            padding: '6px 12px',
-                            borderRadius: '8px',
-                            backgroundColor: 'var(--bg-white, #FFFFFF)',
-                            border: '1px solid var(--purple-primary)',
-                            color: 'var(--purple-primary)',
-                            fontSize: '0.8rem',
-                            fontWeight: 700,
-                            cursor: 'pointer',
-                            boxShadow: 'var(--shadow-sm)'
-                          }}
-                        >
-                          <Video size={15} />
-                          <span>Video POV Mua Hàng</span>
-                        </button>
-                      )}
-
                       {/* Nút xem Hóa đơn Store */}
                       {order.receiptImageUrl && (
                         <button
@@ -495,30 +471,6 @@ export default function OrdersPage() {
                         >
                           <FileText size={15} />
                           <span>Xem Bill Store</span>
-                        </button>
-                      )}
-
-                      {/* Nút xem Video Đóng Gói */}
-                      {order.packingVideoUrl && (
-                        <button
-                          onClick={() => setActiveMediaModal({ type: 'video', url: order.packingVideoUrl, title: 'Video Đóng Gói Kiện Hàng tại Kho Seoul' })}
-                          style={{
-                            display: 'inline-flex',
-                            alignItems: 'center',
-                            gap: '6px',
-                            padding: '6px 12px',
-                            borderRadius: '8px',
-                            backgroundColor: 'var(--bg-white, #FFFFFF)',
-                            border: '1px solid #DB2777',
-                            color: '#DB2777',
-                            fontSize: '0.8rem',
-                            fontWeight: 700,
-                            cursor: 'pointer',
-                            boxShadow: 'var(--shadow-sm)'
-                          }}
-                        >
-                          <PackageCheck size={15} />
-                          <span>Video Đóng Kiện</span>
                         </button>
                       )}
 

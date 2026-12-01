@@ -155,22 +155,12 @@ export default function OrderTrackerLookup({ onBack, isMobile }) {
             })()}
 
             {/* Proof Media Buttons if available */}
-            {(searchedOrder.povVideoUrl || searchedOrder.receiptImageUrl || searchedOrder.packingVideoUrl || searchedOrder.packageWeightKg || searchedOrder.flightCode || searchedOrder.domesticTrackingCode) && (
+            {(searchedOrder.receiptImageUrl || searchedOrder.proofImages?.length || searchedOrder.packageWeightKg || searchedOrder.flightCode || searchedOrder.domesticTrackingCode) && (
               <div style={{ backgroundColor: '#F9FAFB', border: '1px solid #E5E7EB', borderRadius: '8px', padding: '10px', display: 'flex', flexDirection: 'column', gap: '6px' }}>
                 <div style={{ fontSize: '0.75rem', fontWeight: 700, color: '#374151' }}>
                   🛡️ Bằng chứng minh bạch & Vận đơn:
                 </div>
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
-                  {searchedOrder.povVideoUrl && (
-                    <a
-                      href={searchedOrder.povVideoUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', padding: '5px 8px', borderRadius: '6px', backgroundColor: '#FFFFFF', border: '1px solid var(--purple-primary)', color: 'var(--purple-primary)', fontSize: '0.72rem', fontWeight: 700, textDecoration: 'none', touchAction: 'manipulation' }}
-                    >
-                      <Video size={12} /> Video POV Store
-                    </a>
-                  )}
                   {searchedOrder.receiptImageUrl && (
                     <a
                       href={searchedOrder.receiptImageUrl}
@@ -179,16 +169,6 @@ export default function OrderTrackerLookup({ onBack, isMobile }) {
                       style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', padding: '5px 8px', borderRadius: '6px', backgroundColor: '#FFFFFF', border: '1px solid #4B5563', color: '#374151', fontSize: '0.72rem', fontWeight: 700, textDecoration: 'none', touchAction: 'manipulation' }}
                     >
                       <FileText size={12} /> Bill Store
-                    </a>
-                  )}
-                  {searchedOrder.packingVideoUrl && (
-                    <a
-                      href={searchedOrder.packingVideoUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', padding: '5px 8px', borderRadius: '6px', backgroundColor: '#FFFFFF', border: '1px solid #DB2777', color: '#DB2777', fontSize: '0.72rem', fontWeight: 700, textDecoration: 'none', touchAction: 'manipulation' }}
-                    >
-                      <PackageCheck size={12} /> Video Đóng Kiện
                     </a>
                   )}
                   {searchedOrder.packageWeightKg && (

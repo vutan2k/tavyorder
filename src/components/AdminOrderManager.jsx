@@ -3,15 +3,14 @@ import { AppContext } from '../context/AppContext';
 import { useToast } from '../components/Toast';
 import { ORDER_STATUSES, getStatusConfig } from '../data/orderStatuses';
 import { getOrderTotalVnd, getVndFromWon, formatVnd } from '../utils/priceCalculator';
-import { getEmbedVideoUrl, isEmbeddableVideo } from '../utils/videoUrlHelper';
 import { uploadOrderImage, compressImageToDataUrl } from '../services/storageService';
 import {
   Search, Edit3, Trash2,
   CheckCircle, AlertCircle,
-  Phone, MapPin, Video, FileText, Plane,
+  Phone, MapPin,
   Sparkles, Check,
   CreditCard, LayoutGrid, List, Plus,
-  X, ChevronRight, Clock, Box, ExternalLink, PackageCheck, Eye
+  X, ChevronRight, Clock, Box, Eye
 } from 'lucide-react';
 
 // 9 CỘT PHÂN LUỒNG KANBAN CHUẨN TAVY
@@ -106,11 +105,7 @@ export default function AdminOrderManager({ isDark: isDarkProp } = {}) {
   });
 
   // Quản lý link Bằng chứng Video POV & Bill Store
-  const [proofForm, setProofForm] = useState({
-    povVideoUrl: '',
-    packingVideoUrl: '',
-    receiptImageUrl: ''
-  });
+  const [proofForm, setProofForm] = useState({ proofImages: [] });
   const [isSavingProof, setIsSavingProof] = useState(false);
   const [isUploadingProofImages, setIsUploadingProofImages] = useState(false);
 
@@ -118,9 +113,6 @@ export default function AdminOrderManager({ isDark: isDarkProp } = {}) {
   if (activeDrawerOrder && activeDrawerOrder.id !== prevDrawerOrderId) {
     setPrevDrawerOrderId(activeDrawerOrder.id);
     setProofForm({
-      povVideoUrl: activeDrawerOrder.povVideoUrl || '',
-      packingVideoUrl: activeDrawerOrder.packingVideoUrl || '',
-      receiptImageUrl: activeDrawerOrder.receiptImageUrl || '',
       proofImages: Array.isArray(activeDrawerOrder.proofImages) ? activeDrawerOrder.proofImages : []
     });
   }
@@ -168,28 +160,11 @@ export default function AdminOrderManager({ isDark: isDarkProp } = {}) {
     }
   };
 
-  const handleUploadReceiptImage = async (file) => {
-    if (!activeDrawerOrder || !file) return;
-    setIsUploadingProofImages(true);
-    try {
-      const res = await uploadOrderImage(file, activeDrawerOrder.id, 'receipt');
-      setProofForm((prev) => ({ ...prev, receiptImageUrl: res.url }));
-      if (showToast) showToast('Đã tải hóa đơn lên. Bấm "Lưu" để áp dụng.', 'success');
-    } catch (err) {
-      if (showToast) showToast('Lỗi tải hóa đơn: ' + (err?.message || 'Không xác định'), 'error');
-    } finally {
-      setIsUploadingProofImages(false);
-    }
-  };
-
   const handleSaveProofMedia = async () => {
     if (!activeDrawerOrder) return;
     setIsSavingProof(true);
     try {
       const payload = {
-        povVideoUrl: proofForm.povVideoUrl.trim(),
-        packingVideoUrl: proofForm.packingVideoUrl.trim(),
-        receiptImageUrl: proofForm.receiptImageUrl.trim(),
         proofImages: Array.isArray(proofForm.proofImages) ? proofForm.proofImages : []
       };
       await updateOrderTracking(activeDrawerOrder.id, payload);
@@ -1126,7 +1101,7 @@ export default function AdminOrderManager({ isDark: isDarkProp } = {}) {
                 </div>
               )}
 
-              {/* 2.8 Bằng Chứng Mua Hàng & Video POV (Google Drive) */}
+              {/* 2.8 Ảnh bằng chứng gửi khách */}
               <div style={{
                 backgroundColor: isDark ? '#0F172A' : '#FAF5FF',
                 border: isDark ? '1px solid #7C3AED' : '1px solid #C084FC',
@@ -1134,192 +1109,55 @@ export default function AdminOrderManager({ isDark: isDarkProp } = {}) {
                 padding: '14px',
                 display: 'flex',
                 flexDirection: 'column',
-                gap: '12px'
+                gap: '10px'
               }}>
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                  <div style={{ fontSize: '0.78rem', fontWeight: 800, color: isDark ? '#C084FC' : '#6B21A8', display: 'flex', alignItems: 'center', gap: '6px' }}>
-                    <Video size={16} />
-                    <span>📹 VIDEO POV & BẰNG CHỨNG MUA HÀNG</span>
-                  </div>
-                  <span style={{ fontSize: '0.68rem', backgroundColor: '#10B981', color: '#FFF', padding: '2px 6px', borderRadius: '4px', fontWeight: 800 }}>
-                    GOOGLE DRIVE
-                  </span>
+                <div style={{ fontSize: '0.78rem', fontWeight: 800, color: isDark ? '#C084FC' : '#6B21A8' }}>
+                  📷 ẢNH BẰNG CHỨNG GỬI KHÁCH
                 </div>
-
                 <div style={{ fontSize: '0.72rem', color: isDark ? '#94A3B8' : '#6B7280', lineHeight: 1.4 }}>
-                  Dán link Google Drive video mua hàng tại quầy Store. Hệ thống tự động chuyển sang link nhúng phát trực tiếp cho khách xem.
+                  Bill mua hàng, cân nặng, kiện hàng. Khách xem ngay trong trang tra cứu.
                 </div>
 
-                {/* Input: Video POV Mua hàng */}
-                <div>
-                  <label style={{ fontSize: '0.72rem', fontWeight: 700, color: isDark ? '#E2E8F0' : '#374151', display: 'block', marginBottom: '4px' }}>
-                    Link Video POV Mua Hàng (Google Drive / YouTube)
-                  </label>
-                  <input
-                    type="text"
-                    placeholder="https://drive.google.com/file/d/.../view"
-                    value={proofForm.povVideoUrl}
-                    onChange={(e) => setProofForm(prev => ({ ...prev, povVideoUrl: e.target.value }))}
-                    style={{
-                      width: '100%',
-                      padding: '7px 10px',
-                      borderRadius: '6px',
-                      border: isDark ? '1px solid #334155' : '1px solid #CBD5E1',
-                      backgroundColor: isDark ? '#1E293B' : '#FFF',
-                      color: isDark ? '#F8FAFC' : '#0F172A',
-                      fontSize: '0.75rem',
-                      outline: 'none'
-                    }}
-                  />
-                </div>
-
-                {/* Preview Video POV nếu có */}
-                {proofForm.povVideoUrl.trim() && (
-                  <div style={{ borderRadius: '8px', overflow: 'hidden', border: isDark ? '1px solid #334155' : '1px solid #E2E8F0', backgroundColor: '#000' }}>
-                    <div style={{ padding: '6px 10px', backgroundColor: 'rgba(255,255,255,0.1)', fontSize: '0.68rem', color: '#38BDF8', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                      <span>Xem thử video POV:</span>
-                      <a href={proofForm.povVideoUrl.trim()} target="_blank" rel="noopener noreferrer" style={{ color: '#38BDF8', display: 'flex', alignItems: 'center', gap: '3px' }}>
-                        <ExternalLink size={10} /> Mở Drive
-                      </a>
+                <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center' }}>
+                  {(proofForm.proofImages || []).map((url, idx) => (
+                    <div key={`${url}-${idx}`} style={{ position: 'relative', width: '62px', height: '62px', borderRadius: '8px', overflow: 'hidden', border: isDark ? '1px solid #334155' : '1px solid #E2E8F0' }}>
+                      <img src={url} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                      <button
+                        type="button"
+                        onClick={() => setProofForm((prev) => ({ ...prev, proofImages: (prev.proofImages || []).filter((_, i) => i !== idx) }))}
+                        title="Xoá ảnh"
+                        style={{ position: 'absolute', top: 2, right: 2, width: '18px', height: '18px', borderRadius: '50%', border: 'none', backgroundColor: 'rgba(0,0,0,0.65)', color: '#FFF', fontSize: '11px', lineHeight: '18px', cursor: 'pointer', padding: 0 }}
+                      >
+                        ×
+                      </button>
                     </div>
-                    <div style={{ position: 'relative', width: '100%', paddingTop: '56.25%' }}>
-                      <iframe
-                        src={getEmbedVideoUrl(proofForm.povVideoUrl.trim())}
-                        title="Xem thử video POV"
-                        allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                        allowFullScreen
-                        style={{ position: 'absolute', top: 0, left: 0, width: '100%', height: '100%', border: 'none' }}
-                      />
-                    </div>
-                  </div>
-                )}
-
-                {/* Input: Video Đóng Kiện */}
-                <div>
-                  <label style={{ fontSize: '0.72rem', fontWeight: 700, color: isDark ? '#E2E8F0' : '#374151', display: 'block', marginBottom: '4px' }}>
-                    Link Video Đóng Kiện & Cân Nặng (Google Drive / YouTube)
-                  </label>
-                  <input
-                    type="text"
-                    placeholder="https://drive.google.com/file/d/.../view"
-                    value={proofForm.packingVideoUrl}
-                    onChange={(e) => setProofForm(prev => ({ ...prev, packingVideoUrl: e.target.value }))}
-                    style={{
-                      width: '100%',
-                      padding: '7px 10px',
-                      borderRadius: '6px',
-                      border: isDark ? '1px solid #334155' : '1px solid #CBD5E1',
-                      backgroundColor: isDark ? '#1E293B' : '#FFF',
-                      color: isDark ? '#F8FAFC' : '#0F172A',
-                      fontSize: '0.75rem',
-                      outline: 'none'
-                    }}
-                  />
-                </div>
-
-                {/* Input: Link Bill / Hóa đơn quầy */}
-                <div>
-                  <label style={{ fontSize: '0.72rem', fontWeight: 700, color: isDark ? '#E2E8F0' : '#374151', display: 'block', marginBottom: '4px' }}>
-                    Link Hóa Đơn / Bill Mua Hàng Store (Ảnh Online)
-                  </label>
-                  <input
-                    type="text"
-                    placeholder="https://..."
-                    value={proofForm.receiptImageUrl}
-                    onChange={(e) => setProofForm(prev => ({ ...prev, receiptImageUrl: e.target.value }))}
-                    style={{
-                      width: '100%',
-                      padding: '7px 10px',
-                      borderRadius: '6px',
-                      border: isDark ? '1px solid #334155' : '1px solid #CBD5E1',
-                      backgroundColor: isDark ? '#1E293B' : '#FFF',
-                      color: isDark ? '#F8FAFC' : '#0F172A',
-                      fontSize: '0.75rem',
-                      outline: 'none'
-                    }}
-                  />
-                </div>
-
-                {/* Upload ảnh hóa đơn trực tiếp lên Storage */}
-                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                  ))}
                   <label
                     style={{
-                      display: 'inline-flex', alignItems: 'center', gap: '6px',
-                      padding: '6px 10px', borderRadius: '6px', cursor: isUploadingProofImages ? 'wait' : 'pointer',
-                      backgroundColor: isDark ? '#1E293B' : '#EEF2FF',
-                      border: isDark ? '1px dashed #475569' : '1px dashed #A5B4FC',
-                      color: isDark ? '#C7D2FE' : '#4338CA', fontSize: '0.72rem', fontWeight: 700
+                      display: 'flex', alignItems: 'center', justifyContent: 'center',
+                      width: '62px', height: '62px', borderRadius: '8px', cursor: isUploadingProofImages ? 'wait' : 'pointer',
+                      border: isDark ? '1px dashed #475569' : '1px dashed #CBD5E1',
+                      color: isDark ? '#94A3B8' : '#64748B', fontSize: '0.66rem', textAlign: 'center', lineHeight: 1.2
                     }}
                   >
                     <input
                       type="file"
                       accept="image/*"
+                      multiple
                       disabled={isUploadingProofImages}
                       style={{ display: 'none' }}
                       onChange={(e) => {
-                        const f = e.target.files?.[0];
+                        const files = e.target.files;
                         e.target.value = '';
-                        if (f) handleUploadReceiptImage(f);
+                        if (files?.length) handleUploadProofImages(files);
                       }}
                     />
-                    {isUploadingProofImages ? 'Đang tải...' : '📷 Tải hóa đơn từ máy'}
+                    {isUploadingProofImages ? '...' : '+ Thêm ảnh'}
                   </label>
-                  {proofForm.receiptImageUrl && (
-                    <a href={proofForm.receiptImageUrl} target="_blank" rel="noopener noreferrer" style={{ fontSize: '0.7rem', color: '#38BDF8' }}>
-                      Xem ảnh hiện tại
-                    </a>
-                  )}
                 </div>
 
-                {/* Upload nhiều ảnh bằng chứng: bill, cân nặng, kiện hàng */}
-                <div>
-                  <label style={{ fontSize: '0.72rem', fontWeight: 700, color: isDark ? '#E2E8F0' : '#374151', display: 'block', marginBottom: '6px' }}>
-                    Ảnh bằng chứng gửi khách (bill OY, cân nặng, kiện hàng)
-                  </label>
-                  <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center' }}>
-                    {(proofForm.proofImages || []).map((url, idx) => (
-                      <div key={`${url}-${idx}`} style={{ position: 'relative', width: '62px', height: '62px', borderRadius: '8px', overflow: 'hidden', border: isDark ? '1px solid #334155' : '1px solid #E2E8F0' }}>
-                        <img src={url} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-                        <button
-                          type="button"
-                          onClick={() => setProofForm((prev) => ({ ...prev, proofImages: (prev.proofImages || []).filter((_, i) => i !== idx) }))}
-                          title="Xoá ảnh"
-                          style={{ position: 'absolute', top: 2, right: 2, width: '18px', height: '18px', borderRadius: '50%', border: 'none', backgroundColor: 'rgba(0,0,0,0.65)', color: '#FFF', fontSize: '11px', lineHeight: '18px', cursor: 'pointer', padding: 0 }}
-                        >
-                          ×
-                        </button>
-                      </div>
-                    ))}
-                    <label
-                      style={{
-                        display: 'flex', alignItems: 'center', justifyContent: 'center',
-                        width: '62px', height: '62px', borderRadius: '8px', cursor: isUploadingProofImages ? 'wait' : 'pointer',
-                        border: isDark ? '1px dashed #475569' : '1px dashed #CBD5E1',
-                        color: isDark ? '#94A3B8' : '#64748B', fontSize: '0.66rem', textAlign: 'center', lineHeight: 1.2
-                      }}
-                    >
-                      <input
-                        type="file"
-                        accept="image/*"
-                        multiple
-                        disabled={isUploadingProofImages}
-                        style={{ display: 'none' }}
-                        onChange={(e) => {
-                          const files = e.target.files;
-                          e.target.value = '';
-                          if (files?.length) handleUploadProofImages(files);
-                        }}
-                      />
-                      {isUploadingProofImages ? '...' : '+ Thêm ảnh'}
-                    </label>
-                  </div>
-                  <div style={{ fontSize: '0.66rem', color: isDark ? '#94A3B8' : '#64748B', marginTop: '4px' }}>
-                    Ảnh tự nén và lưu trên Firebase Storage; khách xem được ngay trong trang tra cứu.
-                  </div>
-                </div>
-
-                <div style={{ fontSize: '0.68rem', color: '#F59E0B', backgroundColor: 'rgba(245, 158, 11, 0.1)', padding: '6px 8px', borderRadius: '6px' }}>
-                  ⚠️ <em>Lưu ý: Đảm bảo file trên Google Drive đã bật chế độ "Bất kỳ ai có đường liên kết đều có thể xem" để khách hàng mở được video.</em>
+                <div style={{ fontSize: '0.66rem', color: isDark ? '#94A3B8' : '#64748B' }}>
+                  Ảnh tự nén khi tải lên. Khách xem được ngay trong trang tra cứu.
                 </div>
 
                 <button
@@ -1331,7 +1169,7 @@ export default function AdminOrderManager({ isDark: isDarkProp } = {}) {
                     color: '#FFF',
                     border: 'none',
                     borderRadius: '6px',
-                    padding: '8px 14px',
+                    padding: '9px 14px',
                     fontSize: '0.78rem',
                     fontWeight: 700,
                     cursor: isSavingProof ? 'not-allowed' : 'pointer',
@@ -1342,7 +1180,7 @@ export default function AdminOrderManager({ isDark: isDarkProp } = {}) {
                   }}
                 >
                   <Check size={14} />
-                  <span>{isSavingProof ? 'Đang lưu...' : 'Lưu Bằng Chứng Video & Bill'}</span>
+                  <span>{isSavingProof ? 'Đang lưu...' : 'Lưu ảnh bằng chứng'}</span>
                 </button>
               </div>
 
