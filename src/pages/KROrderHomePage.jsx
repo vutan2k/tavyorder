@@ -1,29 +1,42 @@
-import React, { useState, useContext, useMemo } from 'react';
-import { Link } from 'react-router-dom';
+import React, { useState, useContext, useMemo, useEffect } from 'react';
+import { Link, useLocation } from 'react-router-dom';
 import {
-  Search, Menu, X, ShoppingCart, User, LogOut, Package, AlertCircle, Sun, Moon
+  Search, Menu, X, ShoppingCart, User, LogOut, Package, AlertCircle, Sun, Moon,
+  PackageSearch, HelpCircle, Info
 } from 'lucide-react';
+import ProductSearch, { ProductSearchBlock } from '../components/ProductSearch';
 import { AppContext } from '../context/AppContext';
 import ProductDetailModal from '../components/ProductDetailModal';
 import HeroSection from '../components/HeroSection';
 import ProductGrid from '../components/ProductGrid';
 import Footer from '../components/Footer';
 import { triggerFlyToCart } from '../utils/flyToCart';
-import { GuestOrderTrackingBar, GuestOrderStatusCard } from '../components/GuestOrderTracking';
-import { findGuestOrders } from '../services/guestTrackingService';
-import { lookupGuestOrdersInDB } from '../services/dbService';
+
 
 export default function KROrderHomePage() {
   const { oliveYoungCatalog, rates, currentUser, logoutUser, cart, addToCart, orders, userTheme, toggleUserTheme } = useContext(AppContext);
   const [detailProduct, setDetailProduct] = useState(null);
   const [activeCategory, setActiveCategory] = useState(() => {
     try {
-      return sessionStorage.getItem('tavy_catalog_category') || 'all';
+      const stored = sessionStorage.getItem('tavy_catalog_category');
+      if (!stored || stored === 'highend') return 'all';
+      return stored;
     } catch {
       return 'all';
     }
   });
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const location = useLocation();
+
+  // Điều hướng từ trang khác về /#search: cuộn tới khối tìm kiếm và focus ô nhập.
+  useEffect(() => {
+    if (location.hash !== '#search') return undefined;
+    const timer = setTimeout(() => {
+      document.getElementById('search')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      document.querySelector('.search-block-input')?.focus({ preventScroll: true });
+    }, 280);
+    return () => clearTimeout(timer);
+  }, [location]);
 
   const selectCategory = (catId) => {
     setActiveCategory(catId);
@@ -34,19 +47,12 @@ export default function KROrderHomePage() {
     } catch {}
   };
 
-  // Guest Order Tracking State
-  const [trackingQuery, setTrackingQuery] = useState('');
-  const [matchedOrders, setMatchedOrders] = useState([]);
-  const [selectedOrderIndex, setSelectedOrderIndex] = useState(0);
-  const [hasSearched, setHasSearched] = useState(false);
-  const [isSearching, setIsSearching] = useState(false);
 
   const krwRate = rates?.KRW?.rate || 19.5;
   const serviceFeeMultiplier = 1 + (rates?.serviceFeePercent ?? 5) / 100;
 
   const categories = [
     { id: 'all', name: 'Tất cả sản phẩm' },
-    { id: 'highend', name: 'High-End (Hàng Hiệu)' },
     { id: 'lipstick', name: 'Son môi' },
     { id: 'foundation', name: 'Kem nền & Che khuyết điểm' },
     { id: 'cushion', name: 'Phấn nước (Cushion)' },
@@ -67,49 +73,6 @@ export default function KROrderHomePage() {
     { id: 'supplements', name: 'Thực phẩm chức năng' }
   ];
 
-  // Sample suggestions chuẩn (Tuyệt đối không lấy SĐT/mã đơn thật từ mảng orders để tránh lộ thông tin khách)
-  const sampleSuggestions = useMemo(() => {
-    return [
-      { label: 'Thử SĐT: 0912345678', value: '0912345678' },
-      { label: 'Thử SĐT: 0987654321', value: '0987654321' }
-    ];
-  }, []);
-
-  // Handle Guest Tracking Search (Hỗ trợ cả đơn trong phiên và tra cứu trực tiếp từ Firestore theo SĐT 10 số / Mã ORD-...)
-  const handleTrackingSearch = async (query) => {
-    const term = String(query || '').trim();
-    if (!term) return;
-
-    setIsSearching(true);
-    setTrackingQuery(term);
-    let results = findGuestOrders(term, orders || []);
-    if (results.length === 0) {
-      results = await lookupGuestOrdersInDB(term, orders || []);
-    }
-    setMatchedOrders(results);
-    setSelectedOrderIndex(0);
-    setHasSearched(true);
-    setIsSearching(false);
-
-    // Smooth scroll to tracking section on mobile
-    const trackerElem = document.getElementById('order-tracker');
-    if (trackerElem) {
-      trackerElem.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-    }
-  };
-
-  // Handle Clear / Reset Tracking
-  const handleTrackingClear = () => {
-    setTrackingQuery('');
-    setMatchedOrders([]);
-    setSelectedOrderIndex(0);
-    setHasSearched(false);
-  };
-
-  // Close Tracking Status Card / Banner
-  const handleCloseTracking = () => {
-    setHasSearched(false);
-  };
 
   const filteredProducts = useMemo(() => {
     if (!oliveYoungCatalog) return [];
@@ -268,16 +231,12 @@ export default function KROrderHomePage() {
                 alt="TAVY Logo"
                 style={{ height: '54px', width: 'auto', display: 'block', objectFit: 'contain' }}
               />
-              <span style={{ fontSize: '0.82rem', fontWeight: 800, color: 'var(--purple-primary)', letterSpacing: '2px', textTransform: 'uppercase' }}>
-                KOREA
-              </span>
             </a>
 
             <nav>
               <ul className="nav-links">
                 <li><a href="#" onClick={(e) => handleNavCategoryClick(e, 'all')} className={activeCategory === 'all' ? 'active' : ''}>TRANG CHỦ</a></li>
                 <li><a href="#products" onClick={(e) => handleNavCategoryClick(e, 'cosmetics')} className={activeCategory === 'cosmetics' ? 'active' : ''}>MỸ PHẨM</a></li>
-                <li><a href="#products" onClick={(e) => handleNavCategoryClick(e, 'highend')} className={activeCategory === 'highend' ? 'active' : ''}>HIGH-END</a></li>
                 <li><a href="#products" onClick={(e) => handleNavCategoryClick(e, 'ginseng')} className={activeCategory === 'ginseng' ? 'active' : ''}>SÂM NẤM</a></li>
                 <li><a href="#products" onClick={(e) => handleNavCategoryClick(e, 'supplements')} className={activeCategory === 'supplements' ? 'active' : ''}>THỰC PHẨM CHỨC NĂNG</a></li>
                 <li><Link to="/policy">QUY ĐỊNH & CHÍNH SÁCH</Link></li>
@@ -305,10 +264,8 @@ export default function KROrderHomePage() {
                 {userTheme === 'dark' ? <Sun size={24} color="#FBBF24" /> : <Moon size={24} />}
               </button>
 
-              {/* Tra cứu đơn hàng (Desktop only) */}
-              <a href="#order-tracker" className="icon-btn desktop-only-icon" aria-label="Tra cứu đơn hàng" title="Tra cứu tiến độ đơn hàng" style={{ color: 'var(--text-dark)' }}>
-                <Search size={26} />
-              </a>
+              {/* Điểm tìm kiếm duy nhất trên header */}
+              <ProductSearch />
 
               {/* Giỏ hàng (Hiển thị trên cả Desktop & Mobile) */}
               <Link id="cart-icon-header" to="/cart" className="icon-btn" style={{ position: 'relative', transition: 'transform 0.2s ease', color: 'var(--text-dark)' }} aria-label="Giỏ hàng" title="Giỏ hàng">
@@ -369,22 +326,75 @@ export default function KROrderHomePage() {
             backgroundColor: 'var(--bg-white, #FFFFFF)', borderBottom: '1px solid var(--border-color)',
             boxShadow: '0 10px 30px rgba(0,0,0,0.1)', padding: '20px 24px', zIndex: 99
           }}>
-            {/* 1. Nhóm Tra cứu, Đơn hàng & Tài khoản */}
+            {/* 1. Nhóm chức năng chính */}
             <div style={{ display: 'flex', flexDirection: 'column', gap: '14px', marginBottom: '18px', paddingBottom: '16px', borderBottom: '1px solid var(--border-color)' }}>
+              {currentUser ? (
+                <Link
+                  to="/profile"
+                  onClick={() => setMobileMenuOpen(false)}
+                  style={{ color: 'var(--purple-primary)', fontWeight: 700, fontSize: '0.94rem', textDecoration: 'none', display: 'flex', alignItems: 'center', gap: '10px' }}
+                >
+                  <User size={18} />
+                  <span>Tài khoản ({currentUser.name || 'Cá nhân'})</span>
+                </Link>
+              ) : (
+                <Link
+                  to="/login"
+                  onClick={() => setMobileMenuOpen(false)}
+                  style={{ color: 'var(--purple-primary)', fontWeight: 700, fontSize: '0.94rem', textDecoration: 'none', display: 'flex', alignItems: 'center', gap: '10px' }}
+                >
+                  <User size={18} />
+                  <span>Đăng nhập / Đăng ký</span>
+                </Link>
+              )}
+
+              <Link
+                to="/tra-cuu"
+                onClick={() => setMobileMenuOpen(false)}
+                style={{ color: 'var(--text-dark)', fontWeight: 600, fontSize: '0.92rem', textDecoration: 'none', display: 'flex', alignItems: 'center', gap: '10px' }}
+              >
+                <PackageSearch size={18} />
+                <span>Tra cứu đơn hàng</span>
+              </Link>
+
               <a
-                href="#order-tracker"
-                onClick={() => {
+                href="#search"
+                onClick={(e) => {
+                  e.preventDefault();
                   setMobileMenuOpen(false);
-                  const elem = document.getElementById('order-tracker');
-                  if (elem) elem.scrollIntoView({ behavior: 'smooth' });
+                  setTimeout(() => {
+                    const elem = document.getElementById('search');
+                    if (elem) {
+                      elem.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                      setTimeout(() => document.querySelector('.search-block-input')?.focus({ preventScroll: true }), 420);
+                    }
+                  }, 60);
                 }}
-                style={{ color: 'var(--purple-primary)', fontWeight: 700, fontSize: '0.94rem', textDecoration: 'none', display: 'flex', alignItems: 'center', gap: '10px' }}
+                style={{ color: 'var(--text-dark)', fontWeight: 600, fontSize: '0.92rem', textDecoration: 'none', display: 'flex', alignItems: 'center', gap: '10px' }}
               >
                 <Search size={18} />
-                <span>Tra cứu tiến độ đơn hàng</span>
+                <span>Tìm kiếm sản phẩm</span>
               </a>
 
-              {currentUser ? (
+              <Link
+                to="/policy"
+                onClick={() => setMobileMenuOpen(false)}
+                style={{ color: 'var(--text-dark)', fontWeight: 600, fontSize: '0.92rem', textDecoration: 'none', display: 'flex', alignItems: 'center', gap: '10px' }}
+              >
+                <HelpCircle size={18} />
+                <span>Quy định & Chính sách</span>
+              </Link>
+
+              <Link
+                to="/gioi-thieu"
+                onClick={() => setMobileMenuOpen(false)}
+                style={{ color: 'var(--text-dark)', fontWeight: 600, fontSize: '0.92rem', textDecoration: 'none', display: 'flex', alignItems: 'center', gap: '10px' }}
+              >
+                <Info size={18} />
+                <span>Giới thiệu</span>
+              </Link>
+
+              {currentUser && (
                 <>
                   <Link
                     to="/orders"
@@ -395,15 +405,6 @@ export default function KROrderHomePage() {
                     <span>Đơn hàng của tôi</span>
                   </Link>
 
-                  <Link
-                    to="/profile"
-                    onClick={() => setMobileMenuOpen(false)}
-                    style={{ color: 'var(--text-dark)', fontWeight: 600, fontSize: '0.92rem', textDecoration: 'none', display: 'flex', alignItems: 'center', gap: '10px' }}
-                  >
-                    <User size={18} />
-                    <span>Tài khoản ({currentUser.name || 'Cá nhân'})</span>
-                  </Link>
-
                   <button
                     onClick={() => { logoutUser(); setMobileMenuOpen(false); }}
                     style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#EF4444', fontSize: '0.92rem', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '10px', padding: 0, textAlign: 'left' }}
@@ -412,15 +413,6 @@ export default function KROrderHomePage() {
                     <span>Đăng xuất</span>
                   </button>
                 </>
-              ) : (
-                <Link
-                  to="/login"
-                  onClick={() => setMobileMenuOpen(false)}
-                  style={{ color: 'var(--purple-primary)', fontWeight: 700, fontSize: '0.92rem', textDecoration: 'none', display: 'flex', alignItems: 'center', gap: '10px' }}
-                >
-                  <User size={18} />
-                  <span>Đăng nhập / Đăng ký</span>
-                </Link>
               )}
             </div>
 
@@ -430,7 +422,6 @@ export default function KROrderHomePage() {
             </div>
             <ul style={{ listStyle: 'none', display: 'flex', flexDirection: 'column', gap: '14px', margin: 0, padding: 0 }}>
               <li><a href="#" onClick={(e) => handleNavCategoryClick(e, 'all')} style={{ color: activeCategory === 'all' ? 'var(--purple-primary)' : 'var(--text-dark)', fontWeight: activeCategory === 'all' ? 700 : 600, textDecoration: 'none', fontSize: '0.9rem' }}>Tất cả sản phẩm</a></li>
-              <li><a href="#products" onClick={(e) => handleNavCategoryClick(e, 'highend')} style={{ color: activeCategory === 'highend' ? 'var(--purple-primary)' : 'var(--text-dark)', fontWeight: activeCategory === 'highend' ? 700 : 600, textDecoration: 'none', fontSize: '0.9rem' }}>High-End (Hàng Hiệu)</a></li>
               <li><a href="#products" onClick={(e) => handleNavCategoryClick(e, 'lipstick')} style={{ color: activeCategory === 'lipstick' ? 'var(--purple-primary)' : 'var(--text-dark)', fontWeight: activeCategory === 'lipstick' ? 700 : 600, textDecoration: 'none', fontSize: '0.9rem' }}>Son môi</a></li>
               <li><a href="#products" onClick={(e) => handleNavCategoryClick(e, 'foundation')} style={{ color: activeCategory === 'foundation' ? 'var(--purple-primary)' : 'var(--text-dark)', fontWeight: activeCategory === 'foundation' ? 700 : 600, textDecoration: 'none', fontSize: '0.9rem' }}>Kem nền & Cushion</a></li>
               <li><a href="#products" onClick={(e) => handleNavCategoryClick(e, 'eyeshadow')} style={{ color: activeCategory === 'eyeshadow' ? 'var(--purple-primary)' : 'var(--text-dark)', fontWeight: activeCategory === 'eyeshadow' ? 700 : 600, textDecoration: 'none', fontSize: '0.9rem' }}>Phấn mắt & Phấn má</a></li>
@@ -443,7 +434,6 @@ export default function KROrderHomePage() {
               <li><a href="#products" onClick={(e) => handleNavCategoryClick(e, 'bodycare')} style={{ color: activeCategory === 'bodycare' ? 'var(--purple-primary)' : 'var(--text-dark)', fontWeight: activeCategory === 'bodycare' ? 700 : 600, textDecoration: 'none', fontSize: '0.9rem' }}>Chăm sóc cơ thể</a></li>
               <li><a href="#products" onClick={(e) => handleNavCategoryClick(e, 'ginseng')} style={{ color: activeCategory === 'ginseng' ? 'var(--purple-primary)' : 'var(--text-dark)', fontWeight: activeCategory === 'ginseng' ? 700 : 600, textDecoration: 'none', fontSize: '0.9rem' }}>Sâm nấm Hàn Quốc</a></li>
               <li><a href="#products" onClick={(e) => handleNavCategoryClick(e, 'supplements')} style={{ color: activeCategory === 'supplements' ? 'var(--purple-primary)' : 'var(--text-dark)', fontWeight: activeCategory === 'supplements' ? 700 : 600, textDecoration: 'none', fontSize: '0.9rem' }}>Thực phẩm chức năng</a></li>
-              <li><Link to="/policy" onClick={() => setMobileMenuOpen(false)} style={{ color: 'var(--purple-primary)', fontWeight: 600, textDecoration: 'none', fontSize: '0.88rem' }}>Quy định & Chính sách</Link></li>
             </ul>
           </div>
         )}
@@ -454,83 +444,10 @@ export default function KROrderHomePage() {
         <HeroSection />
 
         {/* Khu vực Tra Cứu Đơn Hàng & Danh mục & Danh sách sản phẩm */}
-        <section id="order-tracker" style={{ padding: '36px 0 60px 0', background: 'var(--bg-ivory)' }}>
+        <section style={{ padding: '28px 0 60px 0', background: 'var(--bg-ivory)' }}>
           <div className="container">
 
-            {/* Prominent Guest Order Tracking Bar (R1) */}
-            <GuestOrderTrackingBar
-              onSearch={handleTrackingSearch}
-              onClear={handleTrackingClear}
-              initialValue={trackingQuery}
-              isLoading={isSearching}
-              sampleSuggestions={sampleSuggestions}
-            />
-
-            {/* Matched Order Status Card (R2, R3) */}
-            {hasSearched && matchedOrders.length > 0 && (
-              <GuestOrderStatusCard
-                order={matchedOrders[selectedOrderIndex]}
-                matchedOrders={matchedOrders}
-                selectedOrderIndex={selectedOrderIndex}
-                onSelectOrder={setSelectedOrderIndex}
-                onClose={handleCloseTracking}
-                rates={rates}
-              />
-            )}
-
-            {/* Friendly Not-Found Banner */}
-            {hasSearched && matchedOrders.length === 0 && (
-              <div
-                className="tracking-not-found-box"
-                style={{
-                  maxWidth: '720px',
-                  margin: '0 auto 28px auto',
-                  padding: '20px 24px',
-                  borderRadius: '16px',
-                  backgroundColor: '#FEF2F2',
-                  border: '1px solid #FCA5A5',
-                  boxShadow: '0 4px 12px rgba(220, 38, 38, 0.08)',
-                  display: 'flex',
-                  alignItems: 'flex-start',
-                  gap: '14px',
-                  animation: 'fadeIn 0.2s ease'
-                }}
-              >
-                <AlertCircle size={24} style={{ color: '#DC2626', flexShrink: 0, marginTop: '2px' }} />
-                <div style={{ flex: 1 }}>
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
-                    <h4 style={{ fontSize: '0.96rem', fontWeight: 700, color: '#991B1B', margin: 0 }}>
-                      Không tìm thấy đơn hàng nào
-                    </h4>
-                    <button
-                      onClick={handleCloseTracking}
-                      style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#991B1B', padding: '2px' }}
-                      aria-label="Đóng thông báo"
-                    >
-                      <X size={18} />
-                    </button>
-                  </div>
-                  <p style={{ fontSize: '0.85rem', color: '#7F1D1D', margin: '6px 0 10px 0', lineHeight: 1.4 }}>
-                    Không tìm thấy đơn hàng nào khớp với thông tin "<strong>{trackingQuery}</strong>". Quý khách vui lòng kiểm tra lại Số điện thoại (VD: 0912345678).
-                  </p>
-                  <div style={{ fontSize: '0.82rem', color: '#991B1B', display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-                    <span>Cần hỗ trợ tra cứu nhanh?</span>
-                    <a
-                      href="https://zalo.me/0935861690"
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      style={{
-                        color: '#991B1B',
-                        fontWeight: 700,
-                        textDecoration: 'underline'
-                      }}
-                    >
-                      Chat Zalo CSKH: 0935 861 690
-                    </a>
-                  </div>
-                </div>
-              </div>
-            )}
+            <ProductSearchBlock />
 
             {/* Filter Tabs (Tự động dàn hàng và xuống dòng co dãn đa thiết bị) */}
             <div id="products" className="category-filter-ribbon">

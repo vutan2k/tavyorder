@@ -23,6 +23,8 @@ const CartPage = lazy(() => import('./pages/CartPage'));
 const PaymentPage = lazy(() => import('./pages/PaymentPage'));
 const PolicyPage = lazy(() => import('./pages/PolicyPage'));
 const ProductDetailPage = lazy(() => import('./pages/ProductDetailPage'));
+const SearchResultsPage = lazy(() => import('./pages/SearchResultsPage'));
+const AboutPage = lazy(() => import('./pages/AboutPage'));
 
 export default function App() {
   useEffect(() => {
@@ -63,6 +65,9 @@ export default function App() {
                 <Route path="/thanh-toan/:orderId" element={<><Navbar /><PaymentPage /></>} />
                 <Route path="/policy" element={<><Navbar /><PolicyPage /></>} />
                 <Route path="/chinh-sach" element={<><Navbar /><PolicyPage /></>} />
+                <Route path="/gioi-thieu" element={<><Navbar /><AboutPage /></>} />
+                <Route path="/about" element={<><Navbar /><AboutPage /></>} />
+                <Route path="/tim-kiem" element={<><Navbar /><SearchResultsPage /></>} />
                 <Route path="/san-pham/:slug" element={<><Navbar /><ProductDetailPage /></>} />
                 <Route path="/product/:slug" element={<><Navbar /><ProductDetailPage /></>} />
 
