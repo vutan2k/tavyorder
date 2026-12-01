@@ -1,0 +1,24 @@
+[
+  {
+    "origin": [
+      "https://tavyorder.vercel.app",
+      "https://tavyorder.web.app",
+      "https://tavyorder.firebaseapp.com",
+      "http://localhost:5173",
+      "http://localhost:4173"
+    ],
+    "method": ["GET", "HEAD", "POST", "PUT", "DELETE", "OPTIONS"],
+    "responseHeader": [
+      "Authorization",
+      "Content-Type",
+      "Content-Length",
+      "Content-Range",
+      "X-Requested-With",
+      "x-goog-resumable",
+      "x-firebase-storage-version",
+      "x-goog-upload-protocol",
+      "x-goog-upload-header-content-length"
+    ],
+    "maxAgeSeconds": 3600
+  }
+]

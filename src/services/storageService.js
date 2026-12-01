@@ -87,3 +87,17 @@ export const deleteOrderImageByUrl = async (url) => {
     // ảnh cũ ngoài Storage (Drive/Zalo) hoặc đã bị xoá — bỏ qua
   }
 };
+
+/**
+ * Dự phòng khi Storage bị chặn (CORS/CSP/mất phiên): nén mạnh rồi nhúng base64
+ * thẳng vào document đơn hàng để khách vẫn xem được bằng chứng.
+ */
+export const compressImageToDataUrl = async (file, { maxDimension = 1100, maxBytes = 110 * 1024 } = {}) => {
+  const blob = await compressImageToBlob(file, { maxDimension, maxBytes });
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error('Không đọc được ảnh nén'));
+    reader.onload = () => resolve(String(reader.result));
+    reader.readAsDataURL(blob);
+  });
+};

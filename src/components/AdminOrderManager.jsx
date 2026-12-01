@@ -4,7 +4,7 @@ import { useToast } from '../components/Toast';
 import { ORDER_STATUSES, getStatusConfig } from '../data/orderStatuses';
 import { getOrderTotalVnd, getVndFromWon, formatVnd } from '../utils/priceCalculator';
 import { getEmbedVideoUrl, isEmbeddableVideo } from '../utils/videoUrlHelper';
-import { uploadOrderImage } from '../services/storageService';
+import { uploadOrderImage, compressImageToDataUrl } from '../services/storageService';
 import {
   Search, Edit3, Trash2,
   CheckCircle, AlertCircle,
@@ -132,12 +132,35 @@ export default function AdminOrderManager({ isDark: isDarkProp } = {}) {
     setIsUploadingProofImages(true);
     try {
       const uploaded = [];
+      const errors = [];
+      let fallbackCount = (proofForm.proofImages || []).filter((u) => String(u).startsWith('data:image')).length;
       for (const file of files.slice(0, 8)) {
-        const res = await uploadOrderImage(file, activeDrawerOrder.id, 'proof');
-        uploaded.push(res.url);
+        try {
+          const res = await uploadOrderImage(file, activeDrawerOrder.id, 'proof');
+          uploaded.push(res.url);
+        } catch (err) {
+          // Dự phòng: nhúng base64 vào đơn để khách vẫn thấy ảnh (tối đa 3 ảnh/đơn)
+          if (fallbackCount < 3) {
+            const dataUrl = await compressImageToDataUrl(file);
+            uploaded.push(dataUrl);
+            fallbackCount += 1;
+          } else {
+            errors.push(err?.message || 'Không xác định');
+          }
+        }
       }
-      setProofForm((prev) => ({ ...prev, proofImages: [...(prev.proofImages || []), ...uploaded] }));
-      if (showToast) showToast(`Đã tải ${uploaded.length} ảnh lên. Bấm "Lưu" để áp dụng cho đơn.`, 'success');
+      if (uploaded.length) {
+        setProofForm((prev) => ({ ...prev, proofImages: [...(prev.proofImages || []), ...uploaded] }));
+      }
+      if (showToast) {
+        if (uploaded.length && errors.length) {
+          showToast(`Đã thêm ${uploaded.length} ảnh vào đơn (một số ảnh lỗi: ${errors[0]}).`, 'warning');
+        } else if (uploaded.length) {
+          showToast(`Đã thêm ${uploaded.length} ảnh. Bấm "Lưu" để áp dụng cho đơn.`, 'success');
+        } else {
+          showToast('Lỗi tải ảnh: ' + (errors[0] || 'Không xác định'), 'error');
+        }
+      }
     } catch (err) {
       if (showToast) showToast('Lỗi tải ảnh: ' + (err?.message || 'Không xác định'), 'error');
     } finally {

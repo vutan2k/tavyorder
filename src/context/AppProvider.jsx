@@ -1676,12 +1676,24 @@ export const AppProvider = ({ children }) => {
   };
 
   const updateOrderTracking = async (orderId, trackingData) => {
-    setOrders(prev => prev.map(o => o.id === orderId ? { ...o, ...trackingData, updatedAt: new Date().toISOString() } : o));
     try {
       const orderRef = doc(db, 'orders', orderId);
       await updateDoc(orderRef, { ...trackingData, updatedAt: serverTimestamp() });
+
+      // Xác minh ghi thật sự thành công (trước đây lỗi bị nuốt nên UI báo thành công giả)
+      if (Array.isArray(trackingData.proofImages)) {
+        const snap = await getDoc(orderRef);
+        const saved = snap.exists() && Array.isArray(snap.data().proofImages) ? snap.data().proofImages : [];
+        if (saved.length !== trackingData.proofImages.length) {
+          throw new Error(`Firestore chỉ lưu ${saved.length}/${trackingData.proofImages.length} ảnh. Kiểm tra quyền admin.`);
+        }
+      }
+      setOrders(prev => prev.map(o => o.id === orderId ? { ...o, ...trackingData, updatedAt: new Date().toISOString() } : o));
     } catch (err) {
-      console.warn('Lỗi cập nhật vận đơn trên Firestore:', err);
+      console.error('Lỗi cập nhật vận đơn trên Firestore:', err);
+      throw new Error(err?.code === 'permission-denied'
+        ? 'Tài khoản admin chưa đăng nhập Firebase Auth nên không có quyền ghi. Đăng xuất rồi đăng nhập lại.'
+        : (err?.message || 'Không ghi được dữ liệu lên Firestore'));
     }
   };
 
