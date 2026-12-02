@@ -184,6 +184,11 @@ export const DIRECT_OPTION_TRANSLATIONS = {
 };
 
 /**
+ * Phát hiện chuỗi còn chữ Hàn (Hangul) chưa dịch
+ */
+export const hasHangul = (text) => typeof text === 'string' && /[\u3131-\u318E\uAC00-\uD7A3]/.test(text);
+
+/**
  * Dịch tên phân loại tiếng Hàn tự động sang tiếng Việt chuẩn mỹ phẩm Olive Young
  */
 export const translateKoreanOption = (krText) => {
@@ -194,6 +199,54 @@ export const translateKoreanOption = (krText) => {
   }
 
   let str = trimmed;
+
+  // 0. Tag & từ vựng mặt nạ giấy / mask pack (option đồng bộ live từ OY)
+  str = str.replace(/\[어워즈기획\]/g, '[Kế hoạch giải thưởng] ');
+  str = str.replace(/\[어워즈\]/g, '[Giải thưởng] ');
+  str = str.replace(/\[리뉴얼\]/g, '[Bản mới] ');
+  str = str.replace(/\[단품\]/g, '[Bản lẻ] ');
+  str = str.replace(/\[한정기획\]/g, '[Set giới hạn] ');
+  str = str.replace(/\[세일특가\]/g, '[Giá sốc] ');
+  str = str.replace(/\[폼폼푸린기획\]/g, '[Set Pompompurin] ');
+  str = str.replace(/\[무드스틱미니기획\]/g, '[Set Mood Stick Mini] ');
+  str = str.replace(/\[홀리데이기획\]/g, '[Set Holiday] ');
+  str = str.replace(/기획세트/g, 'Set đặc biệt');
+  str = str.replace(/증정/g, 'tặng kèm');
+  str = str.replace(/키캡키링|키링/g, 'móc khoá');
+  str = str.replace(/립펜슬/g, 'bút chì môi');
+  str = str.replace(/립세럼/g, 'serum môi');
+  str = str.replace(/투명브로우젤/g, 'gel kẻ mày trong suốt');
+  str = str.replace(/아이라이너/g, 'kẻ mắt');
+  str = str.replace(/쿠션블러셔/g, 'cushion má hồng');
+  str = str.replace(/볼륨집게롤빗/g, 'lược tròn kẹp volume');
+  str = str.replace(/쿠키앤크림/g, 'Cookie & Cream');
+  str = str.replace(/\[스페셜기획\]/g, '[Kế hoạch đặc biệt] ');
+  str = str.replace(/\[어워즈기획\]/g, '[Kế hoạch giải thưởng] ');
+  str = str.replace(/\[단독기획\]/g, '[Kế hoạch độc quyền] ');
+  str = str.replace(/\[11월\s*올영픽\/15년\s*연속\s*1위\]/g, '[Olive Young Pick tháng 11 / No.1 15 năm liên tiếp] ');
+  str = str.replace(/티트리\s*진정수분/g, 'Tràm trà làm dịu cấp ẩm');
+  str = str.replace(/히알루론산\s*고밀도수분/g, 'Hyaluronic dưỡng ẩm đậm đặc');
+  str = str.replace(/비타민씨\s*잡티토닝/g, 'Vitamin C làm mờ thâm');
+  str = str.replace(/세라마이드\s*보습장벽/g, 'Ceramide hàng rào dưỡng ẩm');
+  str = str.replace(/마데카소사이드\s*흔적리페어/g, 'Madecassoside phục hồi vết thâm');
+  str = str.replace(/콜라겐\s*코어탄력/g, 'Collagen core đàn hồi');
+  str = str.replace(/콜라겐/g, 'Collagen');
+  str = str.replace(/로제\s*PDRN\s*모공결광/g, 'Rose PDRN se khít lỗ chân lông');
+  str = str.replace(/로제\s*PDRN/g, 'Rose PDRN');
+  str = str.replace(/로제/g, 'Rose');
+  str = str.replace(/모공결광/g, 'se khít lỗ chân lông');
+  str = str.replace(/마데카소사이드/g, 'Madecassoside');
+  str = str.replace(/티트리/g, 'Tràm trà');
+  str = str.replace(/히알루론산/g, 'Hyaluronic');
+  str = str.replace(/비타민씨/g, 'Vitamin C');
+  str = str.replace(/세라마이드/g, 'Ceramide');
+  str = str.replace(/진정수분/g, 'làm dịu cấp ẩm');
+  str = str.replace(/고밀도수분/g, 'dưỡng ẩm đậm đặc');
+  str = str.replace(/잡티토닝/g, 'làm mờ thâm');
+  str = str.replace(/보습장벽/g, 'hàng rào dưỡng ẩm');
+  str = str.replace(/골라담기/g, 'chọn loại');
+  str = str.replace(/(\d+)\s*\+\s*(\d+)\s*매/g, '$1+$2 miếng');
+  str = str.replace(/(\d+)\s*매/g, '$1 miếng');
 
   // 1. Nhóm Tag Olive Young
   str = str.replace(/\[한정수량\]/g, '[Bản giới hạn] ');
@@ -268,25 +321,26 @@ export const translateKoreanOption = (krText) => {
 export const getOptionDisplayName = (opt, idx = 0) => {
   if (!opt) return `Phân loại #${idx + 1}`;
 
-  // 1. Đã có bản dịch tiếng Việt chuẩn, không phải chữ "Phân loại #..." chung chung
-  if (opt.name_vi && typeof opt.name_vi === 'string' && !opt.name_vi.startsWith('Phân loại #')) {
-    return opt.name_vi;
+  // 1. Các trường có thể chứa tên hiển thị; ưu tiên bản đã là tiếng Việt.
+  //    Nếu trường nào còn chữ Hàn (option đồng bộ live từ OY ghi thẳng tên Hàn vào name/name_vi)
+  //    thì dịch trước khi hiển thị — không phụ thuộc việc dữ liệu cũ đã được dịch hay chưa.
+  const candidates = [opt.name_vi, opt.name, opt.title, opt.name_kr];
+  for (const raw of candidates) {
+    if (!raw || typeof raw !== 'string') continue;
+    if (raw.startsWith('Phân loại #') || raw.startsWith('Lựa chọn #')) continue;
+    if (hasHangul(raw)) {
+      const translated = translateKoreanOption(raw);
+      if (translated && !hasHangul(translated)) return translated;
+      continue;
+    }
+    return raw;
   }
 
-  // 2. Có thuộc tính name / title cụ thể
-  if (opt.name && typeof opt.name === 'string' && !opt.name.startsWith('Phân loại #') && !opt.name.startsWith('Lựa chọn #')) {
-    return opt.name;
-  }
-  if (opt.title && typeof opt.title === 'string' && !opt.title.startsWith('Phân loại #') && !opt.title.startsWith('Lựa chọn #')) {
-    return opt.title;
-  }
-
-  // 3. Có tên gốc tiếng Hàn từ Olive Young (name_kr) -> Dịch sang Tiếng Việt
+  // 2. Không trường nào dùng được -> dịch name_kr, cuối cùng mới fallback
   if (opt.name_kr && typeof opt.name_kr === 'string') {
     const translated = translateKoreanOption(opt.name_kr);
     if (translated) return translated;
   }
 
-  // 4. Fallback cuối cùng
-  return opt.name_vi || opt.name_kr || `Phân loại #${idx + 1}`;
+  return opt.name_vi || opt.name || opt.name_kr || `Phân loại #${idx + 1}`;
 };
