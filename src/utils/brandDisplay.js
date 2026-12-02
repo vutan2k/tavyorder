@@ -135,3 +135,25 @@ export const getBrandDisplay = (product, fallback = '') => {
 
   return fallback;
 };
+
+/**
+ * Thay tên brand Hàn trong câu/đoạn văn bằng tên Latinh; bỏ mảnh Hàn còn sót.
+ * Dùng cho description/usage do scrape sinh ra.
+ */
+export const localizeKoText = (text) => {
+  if (!text) return '';
+  let out = String(text);
+  for (const [ko, latin] of Object.entries(BRAND_KO_TO_LATIN)) {
+    if (out.includes(ko)) out = out.split(ko).join(latin);
+  }
+  if (HANGUL.test(out)) {
+    out = out
+      .replace(/[\u3131-\u318E\uAC00-\uD7A3]+/g, ' ')
+      .replace(/\s{2,}/g, ' ')
+      .replace(/\s+([,.;:!?)\]])/g, '$1')
+      .replace(/\[\s*\]\s*/g, '')
+      .replace(/\(\s+/g, '(')
+      .trim();
+  }
+  return out;
+};
