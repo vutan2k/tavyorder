@@ -410,7 +410,15 @@ export const translateKoreanOption = (krText) => {
 /**
  * Trích xuất tên hiển thị tối ưu cho phân loại hàng (Vietnamese-first, Olive Young Parity)
  */
-const normalizeViLabel = (t) => (typeof t === 'string' ? t.replace(/(\d+)\s*\+\s*(\d+)\s*(miếng|g|ml|ea)/gi, '$1+$2 $3').replace(/\s{2,}/g, ' ').trim() : t);
+const normalizeViLabel = (t) => (typeof t === 'string'
+  ? t
+    .replace(/Kế hoạch giải thưởng/gi, 'Set giải thưởng')
+    .replace(/Kế hoạch đặc biệt/gi, 'Set đặc biệt')
+    .replace(/Kế hoạch độc quyền/gi, 'Set độc quyền')
+    .replace(/(\d+)\s*\+\s*(\d+)\s*(miếng|g|ml|ea)/gi, '$1+$2 $3')
+    .replace(/\s{2,}/g, ' ')
+    .trim()
+  : t);
 
 export const getOptionDisplayName = (opt, idx = 0) => {
   if (!opt) return `Phân loại #${idx + 1}`;
