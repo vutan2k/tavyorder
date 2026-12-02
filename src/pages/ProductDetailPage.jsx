@@ -854,11 +854,7 @@ export default function ProductDetailPage() {
                                 {opt.subtitle_vi}
                               </div>
                             )}
-                            {opt.name_kr && opt.name_kr !== displayName && (
-                              <div style={{ fontSize: '0.7rem', color: '#9CA3AF', marginTop: '1px' }}>
-                                Tiếng Hàn: {opt.name_kr}
-                              </div>
-                            )}
+                            {/* Đã dịch toàn bộ nhãn phân loại sang tiếng Việt — ẩn dòng tiếng Hàn gốc cho sạch giao diện */}
                           </div>
                         </div>
 
