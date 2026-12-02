@@ -292,7 +292,7 @@ export const translateKoreanOption = (krText) => {
   let str = trimmed;
 
   // 0. Tag & từ vựng mặt nạ giấy / mask pack (option đồng bộ live từ OY)
-  str = str.replace(/\[어워즈기획\]/g, '[Kế hoạch giải thưởng] ');
+  str = str.replace(/\[어워즈기획\]/g, '[Set giải thưởng] ');
   str = str.replace(/\[어워즈\]/g, '[Giải thưởng] ');
   str = str.replace(/\[리뉴얼\]/g, '[Bản mới] ');
   str = str.replace(/\[단품\]/g, '[Bản lẻ] ');
@@ -311,8 +311,8 @@ export const translateKoreanOption = (krText) => {
   str = str.replace(/쿠션블러셔/g, 'cushion má hồng');
   str = str.replace(/볼륨집게롤빗/g, 'lược tròn kẹp volume');
   str = str.replace(/쿠키앤크림/g, 'Cookie & Cream');
-  str = str.replace(/\[스페셜기획\]/g, '[Kế hoạch đặc biệt] ');
-  str = str.replace(/\[어워즈기획\]/g, '[Kế hoạch giải thưởng] ');
+  str = str.replace(/\[스페셜기획\]/g, '[Set đặc biệt] ');
+  str = str.replace(/\[어워즈기획\]/g, '[Set giải thưởng] ');
   str = str.replace(/\[단독기획\]/g, '[Kế hoạch độc quyền] ');
   str = str.replace(/\[11월\s*올영픽\/15년\s*연속\s*1위\]/g, '[Olive Young Pick tháng 11 / No.1 15 năm liên tiếp] ');
   str = str.replace(/티트리\s*진정수분/g, 'Tràm trà làm dịu cấp ẩm');
@@ -337,6 +337,7 @@ export const translateKoreanOption = (krText) => {
   str = str.replace(/보습장벽/g, 'hàng rào dưỡng ẩm');
   str = str.replace(/골라담기/g, 'chọn loại');
   str = str.replace(/(\d+)\s*\+\s*(\d+)\s*매/g, '$1+$2 miếng');
+  str = str.replace(/(\d+)\s*\+\s*(\d+)\s*miếng/g, '$1+$2 miếng');
   str = str.replace(/(\d+)\s*매/g, '$1 miếng');
 
   // 1. Nhóm Tag Olive Young
@@ -409,6 +410,8 @@ export const translateKoreanOption = (krText) => {
 /**
  * Trích xuất tên hiển thị tối ưu cho phân loại hàng (Vietnamese-first, Olive Young Parity)
  */
+const normalizeViLabel = (t) => (typeof t === 'string' ? t.replace(/(\d+)\s*\+\s*(\d+)\s*(miếng|g|ml|ea)/gi, '$1+$2 $3').replace(/\s{2,}/g, ' ').trim() : t);
+
 export const getOptionDisplayName = (opt, idx = 0) => {
   if (!opt) return `Phân loại #${idx + 1}`;
 
@@ -421,10 +424,10 @@ export const getOptionDisplayName = (opt, idx = 0) => {
     if (raw.startsWith('Phân loại #') || raw.startsWith('Lựa chọn #')) continue;
     if (hasHangul(raw)) {
       const translated = translateKoreanOption(raw);
-      if (translated && !hasHangul(translated)) return translated;
+      if (translated && !hasHangul(translated)) return normalizeViLabel(translated);
       continue;
     }
-    return raw;
+    return normalizeViLabel(raw);
   }
 
   // 2. Không trường nào dùng được -> dịch name_kr, cuối cùng mới fallback
