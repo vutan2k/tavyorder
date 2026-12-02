@@ -4,6 +4,7 @@ import { ShoppingBag, Eye, ChevronLeft, ChevronRight } from 'lucide-react';
 import { formatVnd, formatKrw } from '../utils/priceCalculator';
 import { getProductUrl } from '../utils/slugify';
 import OptimizedImage from './OptimizedImage';
+import { getBrandDisplay } from '../utils/brandDisplay';
 
 function ProductGrid({ products, activeCategory = 'all', krwRate, onSelectProduct, onViewDetail, itemsPerPage = 24 }) {
   const [currentPage, setCurrentPage] = useState(() => {
@@ -219,7 +220,7 @@ function ProductGrid({ products, activeCategory = 'all', krwRate, onSelectProduc
                     zIndex: 3
                   }}
                 >
-                  {product.brand || 'Olive Young'}
+                  {getBrandDisplay(product, 'Olive Young')}
                 </span>
                 {cleanDiscountBadge && (
                   <span

@@ -19,6 +19,7 @@ import OptimizedImage from '../components/OptimizedImage';
 import Footer from '../components/Footer';
 import { useToast } from '../components/Toast';
 import useLivePrice from '../hooks/useLivePrice';
+import { getBrandDisplay } from '../utils/brandDisplay';
 
 // Chuẩn hóa URL ảnh HD sắc nét từ Olive Young
 const getHighResUrl = (url) => {
@@ -434,7 +435,7 @@ export default function ProductDetailPage() {
     mpn: product.goodsNo,
     brand: {
       '@type': 'Brand',
-      name: product.brand || 'Olive Young'
+      name: getBrandDisplay(product, 'Olive Young')
     },
     offers: {
       '@type': 'Offer',
@@ -536,7 +537,7 @@ export default function ProductDetailPage() {
           {product.brand && (
             <>
               <ChevronRight size={14} />
-              <span style={{ color: 'var(--text-muted, #4B5563)' }}>{product.brand}</span>
+              <span style={{ color: 'var(--text-muted, #4B5563)' }}>{getBrandDisplay(product, 'Hàn Quốc')}</span>
             </>
           )}
           <ChevronRight size={14} />
@@ -624,7 +625,7 @@ export default function ProductDetailPage() {
                 textTransform: 'uppercase', 
                 letterSpacing: '0.5px' 
               }}>
-                {product.brand || 'Olive Young Hàn Quốc'}
+                {getBrandDisplay(product, 'Olive Young Hàn Quốc')}
               </span>
 
               <button

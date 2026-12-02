@@ -5,6 +5,7 @@ import { AppContext } from '../context/AppContext';
 import { buildSearchIndex, searchProductIndex } from '../utils/productSearch';
 import { formatVnd } from '../utils/priceCalculator';
 import { getProductUrl } from '../utils/slugify';
+import { getBrandDisplay } from '../utils/brandDisplay';
 
 const QUICK_CHIPS = ['Kem dưỡng', 'Mặt nạ', 'Chống nắng', 'Serum', 'Sâm nấm'];
 
@@ -61,7 +62,7 @@ function ResultRows({ results, activeIndex, rate, onPick, onHover }) {
             <span className="nav-search-meta">
               <span className="nav-search-name">{product.name || product.name_vi}</span>
               <span className="nav-search-sub">
-                {[product.brand, product.category_vi || product.category].filter(Boolean).join(' · ')}
+                {[getBrandDisplay(product), product.category_vi || product.category].filter(Boolean).join(' · ')}
               </span>
             </span>
             {price > 0 && <span className="nav-search-price">{formatVnd(price)}</span>}

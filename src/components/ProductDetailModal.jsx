@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { X, ShoppingBag, ChevronLeft, ChevronRight, Check } from 'lucide-react';
 import OptimizedImage from './OptimizedImage';
+import { getBrandDisplay } from '../utils/brandDisplay';
 
 // Chuẩn hóa URL ảnh HD sắc nét từ Olive Young và loại bỏ đường dẫn cục bộ chết
 const getHighResUrl = (url) => {
@@ -313,7 +314,7 @@ export default function ProductDetailModal({ product, krwRate, onClose, onOrderN
           <div className="modal-gallery-col">
           <div className="modal-gallery-carousel" style={{ position: 'relative', width: '100%', backgroundColor: 'var(--bg-subtle-purple, #FAF9F6)', borderRadius: '18px', overflow: 'hidden' }}>
           {/* Tag Thương hiệu nổi trên ảnh */}
-          {product.brand && (
+          {getBrandDisplay(product) && (
             <span style={{
               position: 'absolute',
               top: '14px',
@@ -330,7 +331,7 @@ export default function ProductDetailModal({ product, krwRate, onClose, onOrderN
               backdropFilter: 'blur(4px)',
               zIndex: 10
             }}>
-              {product.brand}
+              {getBrandDisplay(product)}
             </span>
           )}
 
@@ -521,9 +522,9 @@ export default function ProductDetailModal({ product, krwRate, onClose, onOrderN
       {/* CỘT PHẢI: THÔNG TIN SẢN PHẨM & MUA HÀNG (DESKTOP) */}
       <div className="modal-content-col" style={{ padding: '20px 22px 22px 22px', display: 'flex', flexDirection: 'column', gap: '14px' }}>
           <div>
-            {product.brand && (
+            {getBrandDisplay(product) && (
               <div style={{ fontSize: '0.8rem', fontWeight: 700, color: 'var(--text-muted, #6B7280)', textTransform: 'uppercase', letterSpacing: '0.5px', marginBottom: '4px' }}>
-                {product.brand}
+                {getBrandDisplay(product)}
               </div>
             )}
             <h2 style={{ fontSize: '1.18rem', fontWeight: 800, color: 'var(--text-dark, #111827)', lineHeight: '1.35', margin: 0 }}>

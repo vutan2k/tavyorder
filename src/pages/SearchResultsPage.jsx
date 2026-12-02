@@ -5,6 +5,7 @@ import { AppContext } from '../context/AppContext';
 import { buildSearchIndex, searchProductIndex } from '../utils/productSearch';
 import { formatVnd } from '../utils/priceCalculator';
 import { getProductUrl } from '../utils/slugify';
+import { getBrandDisplay } from '../utils/brandDisplay';
 
 export default function SearchResultsPage() {
   const { products, rates } = useContext(AppContext);
@@ -61,7 +62,7 @@ export default function SearchResultsPage() {
                   />
                 </div>
                 <div className="search-card-body">
-                  <span className="search-card-brand">{product.brand || product.brand_vi || 'TAVY KOREA'}</span>
+                  <span className="search-card-brand">{getBrandDisplay(product, 'TAVY KOREA')}</span>
                   <span className="search-card-name">{name}</span>
                   {price > 0 && <span className="search-card-price">{formatVnd(price)}</span>}
                 </div>
