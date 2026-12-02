@@ -45,6 +45,7 @@ import {
   clearAdminSession
 } from '../utils/adminAuthGuard';
 import {
+import { localizeProductName } from '../utils/productNameVi';
   sanitizeOrderPayload,
   isValidHttpUrl,
   sanitizeText,
@@ -96,10 +97,10 @@ const sanitizeProducts = (arr) => {
       const isCosmeticCat = !p.category || p.category === 'cosmetics' || p.category === 'skincare' || p.category === 'makeup' || p.category === 'haircare' || p.category === 'bodycare';
       const cleanCat = isCosmeticCat ? 'cosmetics' : p.category;
 
-      const base = {
+      const base = localizeProductName({
         ...p,
         category: cleanCat
-      };
+      });
 
       if (gNo && SALE_PRICES_MAP[gNo]) {
         const info = SALE_PRICES_MAP[gNo];
