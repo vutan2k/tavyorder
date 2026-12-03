@@ -1,6 +1,7 @@
-import React, { useContext, useMemo, useRef, useState } from 'react';
+import React, { useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { AppContext } from '../../context/AppContext';
 import { uploadOrderImage, compressImageToDataUrl } from '../../services/storageService';
+import { getOrderMedia } from '../../services/dbService';
 import { getOrderStepIndex } from '../../data/orderStatuses';
 import {
   ORDER_STEPS, ORDER_STATUSES, statusLabel, statusTone, fmtVnd, fmtDate,
@@ -12,6 +13,7 @@ const FILTERS = [{ key: 'all', label: 'Tất cả' }, ...ORDER_STEPS.map((s) => 
 const OrdersTab = ({ initialFilter = 'all', openOrderId = null, onConsumeOpen }) => {
   const { orders = [], updateOrderStatus, updateOrderTracking } = useContext(AppContext);
   const [q, setQ] = useState('');
+  const [media, setMedia] = useState(null);
   const [filter, setFilter] = useState(initialFilter);
   const [selectedId, setSelectedId] = useState(openOrderId);
   const [savingStatus, setSavingStatus] = useState('');
@@ -64,6 +66,14 @@ const OrdersTab = ({ initialFilter = 'all', openOrderId = null, onConsumeOpen })
       setSavingStatus('');
     }
   };
+
+  useEffect(() => {
+    let alive = true;
+    if (!selected?.id) { setMedia(null); return () => { alive = false; }; }
+    if (!selected.hasDepositProof && !selected.depositProofImage) { setMedia(null); return () => { alive = false; }; }
+    getOrderMedia(selected.id).then((m) => { if (alive) setMedia(m); });
+    return () => { alive = false; };
+  }, [selected?.id, selected?.hasDepositProof, selected?.depositProofImage]);
 
   const uploadProof = async (files) => {
     if (!selected || !files?.length) return;
@@ -170,13 +180,13 @@ const OrdersTab = ({ initialFilter = 'all', openOrderId = null, onConsumeOpen })
             ))}
           </div>
 
-          {selected.depositProofImage && (
+          {(selected.hasDepositProof || selected.depositProofImage || media?.depositProofImage) && (
             <>
               <div className="am-sec">Ảnh cọc khách gửi</div>
               <div className="am-card" style={{ padding: 14 }}>
-                <a href={selected.depositProofImage} target="_blank" rel="noreferrer" style={{ display: 'block' }}>
+                <a href={media?.depositProofImage || selected.depositProofImage} target="_blank" rel="noreferrer" style={{ display: 'block' }}>
                   <img
-                    src={selected.depositProofThumb || selected.depositProofImage}
+                    src={media?.depositProofThumb || media?.depositProofImage || selected.depositProofImage}
                     alt="Ảnh cọc khách gửi"
                     loading="lazy"
                     decoding="async"

@@ -8,18 +8,6 @@ service firebase.storage {
       );
     }
 
-    // Ảnh cọc khách gửi: cho phép create 1 lần vào đơn đang tồn tại, không cho sửa/xoá.
-    match /orders/{orderId}/{fileName} {
-      allow read: if true;
-      allow create: if isAdmin() || (
-        fileName.matches('deposit-[A-Za-z0-9-]+\\.jpg') &&
-        request.resource.size < 5 * 1024 * 1024 &&
-        request.resource.contentType.matches('image/.*') &&
-        firestore.exists(/databases/(default)/documents/orders/$(orderId))
-      );
-      allow update, delete: if isAdmin();
-    }
-
     match /{allPaths=**} {
       allow read: if true;
       allow write: if isAdmin();

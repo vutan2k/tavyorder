@@ -3,7 +3,7 @@ import { useParams, useNavigate, Link } from 'react-router-dom';
 import { AppContext } from '../context/AppContext';
 import { doc, onSnapshot, updateDoc, serverTimestamp } from 'firebase/firestore';
 import { db } from '../firebase';
-import { uploadGuestOrderImage } from '../services/storageService';
+import { setDoc } from 'firebase/firestore';
 import { Helmet } from 'react-helmet-async';
 import confetti from 'canvas-confetti';
 import {
@@ -304,24 +304,21 @@ export default function PaymentPage() {
     if (!proofImageBase64 || !orderId) return;
     setIsUploadingProof(true);
     try {
-      let proofUrl = proofImageBase64;
-      let proofThumb = '';
-      let proofPath = '';
+      // Ảnh nặng nằm ở doc riêng order_media/{orderId} — doc đơn chỉ giữ cờ nhỏ,
+      // để list admin không phải tải base64 của mọi đơn.
+      let thumb = '';
       try {
-        if (!proofFile) throw new Error('Thiếu file ảnh');
-        const uploaded = await uploadGuestOrderImage(proofFile, orderId);
-        proofUrl = uploaded.url;
-        proofThumb = uploaded.thumbUrl;
-        proofPath = uploaded.path;
-      } catch (uploadErr) {
-        // Dự phòng: ảnh nén ≤380KB vẫn lưu được trong doc nếu Storage bị chặn.
-        console.warn('Upload Storage thất bại, dùng base64 dự phòng:', uploadErr);
-      }
+        if (proofFile) thumb = await compressProofImage(proofFile, 260, 0.6);
+      } catch {}
+
+      await setDoc(doc(db, 'order_media', orderId), {
+        depositProofImage: proofImageBase64,
+        depositProofThumb: thumb,
+        updatedAt: serverTimestamp(),
+      }, { merge: true });
 
       await updateDoc(doc(db, 'orders', orderId), {
-        depositProofImage: proofUrl,
-        depositProofThumb: proofThumb,
-        depositProofPath: proofPath,
+        hasDepositProof: true,
         depositProofUploadedAt: new Date().toISOString(),
         customerReportedPaid: true,
         updatedAt: serverTimestamp(),

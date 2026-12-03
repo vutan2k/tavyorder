@@ -17,6 +17,16 @@ import {
 import { db } from '../firebase';
 import { normalizePhone, findGuestOrders } from './guestTrackingService';
 
+export const getOrderMedia = async (orderId) => {
+  if (!orderId) return null;
+  try {
+    const snap = await getDoc(doc(db, 'order_media', orderId));
+    return snap.exists() ? { id: snap.id, ...snap.data() } : null;
+  } catch {
+    return null;
+  }
+};
+
 // Collection References
 const ORDERS_COLLECTION = 'orders';
 const USERS_COLLECTION = 'users';

@@ -40,7 +40,7 @@ service cloud.firestore {
       }
 
       function isAllowedGuestOrderUpdate() {
-        let allowedKeys = ['depositProofImage', 'depositProofThumb', 'depositProofPath', 'depositProofUploadedAt', 'customerReportedPaid', 'paymentDue', 'updatedAt'];
+        let allowedKeys = ['depositProofImage', 'depositProofThumb', 'depositProofUploadedAt', 'hasDepositProof', 'customerReportedPaid', 'paymentDue', 'updatedAt'];
         return request.resource.data.diff(resource.data).affectedKeys().hasOnly(allowedKeys) &&
                (!('depositProofImage' in request.resource.data) ||
                 (request.resource.data.depositProofImage is string && request.resource.data.depositProofImage.size() < 800000)) &&
@@ -68,6 +68,18 @@ service cloud.firestore {
       allow update: if isAdmin() || isAllowedGuestOrderUpdate();
 
       // Delete orders: Strictly restricted to authenticated admins
+      allow delete: if isAdmin();
+    }
+
+    // 2b. Ảnh cọc của khách — doc riêng để doc đơn luôn nhẹ
+    match /order_media/{orderId} {
+      allow read: if isAdmin();
+      allow create, update: if isAdmin() || (
+        request.resource.data.keys().hasOnly(['depositProofImage', 'depositProofThumb', 'updatedAt']) &&
+        request.resource.data.depositProofImage is string &&
+        request.resource.data.depositProofImage.size() < 600000 &&
+        exists(/databases/$(database)/documents/orders/$(orderId))
+      );
       allow delete: if isAdmin();
     }
 
