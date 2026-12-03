@@ -2,6 +2,7 @@ import {
   collection,
   doc,
   getDoc,
+  getDocs,
   setDoc,
   deleteDoc,
   updateDoc,
@@ -366,6 +367,31 @@ export const saveUserProfileInDB = async (userData) => {
 /**
  * 8. Subscribe to Realtime Products (published catalog)
  */
+const PRODUCTS_CACHE_KEY = 'tavy_products_cache_v2';
+const PRODUCTS_CACHE_TTL_MS = 30 * 60 * 1000;
+
+const readProductsCache = () => {
+  try {
+    const raw = localStorage.getItem(PRODUCTS_CACHE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (!parsed?.at || !Array.isArray(parsed.products)) return null;
+    if (Date.now() - parsed.at > PRODUCTS_CACHE_TTL_MS) return null;
+    return parsed.products;
+  } catch {
+    return null;
+  }
+};
+
+const writeProductsCache = (products) => {
+  try {
+    localStorage.setItem(PRODUCTS_CACHE_KEY, JSON.stringify({ at: Date.now(), products }));
+  } catch {
+    // Hết quota localStorage: bỏ cache, lần sau đọc Firestore.
+    try { localStorage.removeItem(PRODUCTS_CACHE_KEY); } catch {}
+  }
+};
+
 export const subscribeToProducts = (onUpdate) => {
   try {
     // Chế độ demo catalog 100 SKU (kích hoạt qua param ?demo=100 hoặc localStorage tavy_demo_mode='100')
@@ -386,6 +412,32 @@ export const subscribeToProducts = (onUpdate) => {
     }
 
     const colRef = collection(db, PRODUCTS_COLLECTION);
+    const isAdminArea = typeof window !== 'undefined' && window.location.pathname.startsWith('/admin');
+
+    // Khách: cache 30 phút, chỉ đọc Firestore khi cache hết hạn.
+    // Mỗi lần đọc cả collection = 525 reads, nên đây là khoản tốn lớn nhất.
+    if (!isAdminArea) {
+      const cached = readProductsCache();
+      if (cached) {
+        onUpdate(cached);
+        return () => {};
+      }
+      getDocs(colRef).then((snapshot) => {
+        const products = snapshot.docs.map(docSnap => ({ goodsNo: docSnap.id, ...docSnap.data() }));
+        products.sort((a, b) => {
+          const rankA = Number(a.rank) || 9999;
+          const rankB = Number(b.rank) || 9999;
+          if (rankA !== rankB) return rankA - rankB;
+          return String(a.goodsNo).localeCompare(String(b.goodsNo));
+        });
+        writeProductsCache(products);
+        onUpdate(products);
+      }).catch((err) => {
+        console.warn('Firestore products fetch error:', err);
+      });
+      return () => {};
+    }
+
     return onSnapshot(colRef, (snapshot) => {
       const products = snapshot.docs.map(docSnap => ({
         goodsNo: docSnap.id,
