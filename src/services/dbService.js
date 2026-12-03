@@ -368,7 +368,7 @@ export const saveUserProfileInDB = async (userData) => {
  * 8. Subscribe to Realtime Products (published catalog)
  */
 const PRODUCTS_CACHE_KEY = 'tavy_products_cache_v2';
-const PRODUCTS_CACHE_TTL_MS = 30 * 60 * 1000;
+const PRODUCTS_CACHE_TTL_MS = 10 * 60 * 1000;
 
 const readProductsCache = () => {
   try {
