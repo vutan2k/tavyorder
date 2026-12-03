@@ -710,9 +710,10 @@ export default function GuestOrderStatusCard({
                   title="Nhấp để xem ảnh phóng to"
                 >
                   <img
-                    src={getDirectImageUrl(url)}
+                    src={getDirectImageUrl(order.proofThumbs?.[idx] || url)}
                     alt={`Bằng chứng ${idx + 1}`}
                     loading="lazy"
+                    decoding="async"
                     style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
                   />
                 </button>

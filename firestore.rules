@@ -40,10 +40,14 @@ service cloud.firestore {
       }
 
       function isAllowedGuestOrderUpdate() {
-        let allowedKeys = ['depositProofImage', 'depositProofUploadedAt', 'customerReportedPaid', 'paymentDue', 'updatedAt'];
+        let allowedKeys = ['depositProofImage', 'depositProofThumb', 'depositProofPath', 'depositProofUploadedAt', 'customerReportedPaid', 'paymentDue', 'updatedAt'];
         return request.resource.data.diff(resource.data).affectedKeys().hasOnly(allowedKeys) &&
                (!('depositProofImage' in request.resource.data) ||
-                (request.resource.data.depositProofImage is string && request.resource.data.depositProofImage.size() < 800000));
+                (request.resource.data.depositProofImage is string && request.resource.data.depositProofImage.size() < 800000)) &&
+               (!('depositProofThumb' in request.resource.data) ||
+                (request.resource.data.depositProofThumb is string && request.resource.data.depositProofThumb.size() < 1000)) &&
+               (!('depositProofPath' in request.resource.data) ||
+                (request.resource.data.depositProofPath is string && request.resource.data.depositProofPath.size() < 300));
       }
 
       // Read single document: Admin, order owner (by UID/Email), or single-doc lookup by exact Order ID / 10-digit VN Phone (list remains strictly blocked)

@@ -9,6 +9,7 @@ import {
   query,
   where,
   orderBy,
+  limit,
   serverTimestamp,
   writeBatch,
   arrayUnion
@@ -37,7 +38,12 @@ export const subscribeToOrders = (onUpdate, onError, userEmail) => {
         where('userEmail', '==', userEmail)
       );
     } else {
-      q = query(collection(db, ORDERS_COLLECTION));
+      // Admin: chỉ 100 đơn mới nhất — tránh tải cả collection (và base64 ảnh cũ) mỗi lần mở.
+      q = query(
+        collection(db, ORDERS_COLLECTION),
+        orderBy('createdAt', 'desc'),
+        limit(100)
+      );
     }
 
     return onSnapshot(q, (snapshot) => {

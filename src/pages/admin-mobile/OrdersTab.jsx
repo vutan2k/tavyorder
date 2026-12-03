@@ -70,17 +70,29 @@ const OrdersTab = ({ initialFilter = 'all', openOrderId = null, onConsumeOpen })
     setUploading(true);
     setMsg('');
     try {
+      const MAX_IMAGES = 12;
+      const current = selected.proofImages || [];
+      const currentThumbs = Array.isArray(selected.proofThumbs) ? selected.proofThumbs : [];
+      const room = Math.max(0, MAX_IMAGES - current.length);
+      if (room === 0) {
+        setMsg(`Đơn đã có tối đa ${MAX_IMAGES} ảnh.`);
+        return;
+      }
+
       const urls = [];
-      let existing = (selected.proofImages || []).filter((u) => String(u).startsWith('data:image')).length;
+      const thumbs = [];
+      let existing = current.filter((u) => String(u).startsWith('data:image')).length;
       let firstErr = '';
-      for (const file of Array.from(files).slice(0, 6)) {
+      for (const file of Array.from(files).slice(0, Math.min(6, room))) {
         if (!/^image\//.test(file.type || '')) continue;
         try {
           const res = await uploadOrderImage(file, selected.id, 'proof');
           urls.push(res.url);
+          thumbs.push(res.thumbUrl || '');
         } catch (e) {
-          if (existing < 3) {
+          if (existing < 2) {
             urls.push(await compressImageToDataUrl(file));
+            thumbs.push('');
             existing += 1;
           } else {
             firstErr = e?.message || 'Tải ảnh thất bại';
@@ -88,7 +100,10 @@ const OrdersTab = ({ initialFilter = 'all', openOrderId = null, onConsumeOpen })
         }
       }
       if (urls.length) {
-        await updateOrderTracking(selected.id, { proofImages: [...(selected.proofImages || []), ...urls] });
+        await updateOrderTracking(selected.id, {
+          proofImages: [...current, ...urls],
+          proofThumbs: [...currentThumbs, ...thumbs]
+        });
         setMsg(`Đã thêm ${urls.length} ảnh.`);
       } else {
         setMsg(firstErr || 'Không tải được ảnh.');
@@ -103,8 +118,9 @@ const OrdersTab = ({ initialFilter = 'all', openOrderId = null, onConsumeOpen })
   const removeProof = async (idx) => {
     if (!selected) return;
     const next = (selected.proofImages || []).filter((_, i) => i !== idx);
+    const nextThumbs = (Array.isArray(selected.proofThumbs) ? selected.proofThumbs : []).filter((_, i) => i !== idx);
     try {
-      await updateOrderTracking(selected.id, { proofImages: next });
+      await updateOrderTracking(selected.id, { proofImages: next, proofThumbs: nextThumbs });
       setMsg('Đã xoá ảnh.');
     } catch (e) {
       setMsg(e?.message || 'Không xoá được ảnh.');
@@ -116,6 +132,7 @@ const OrdersTab = ({ initialFilter = 'all', openOrderId = null, onConsumeOpen })
     const tone = statusTone(String(selected.status));
     const tl = [...(Array.isArray(selected.timeline) ? selected.timeline : [])].reverse();
     const proof = Array.isArray(selected.proofImages) ? selected.proofImages : [];
+    const proofThumbList = Array.isArray(selected.proofThumbs) ? selected.proofThumbs : [];
     return (
       <>
         <div className="am-ov-head">
@@ -159,8 +176,10 @@ const OrdersTab = ({ initialFilter = 'all', openOrderId = null, onConsumeOpen })
               <div className="am-card" style={{ padding: 14 }}>
                 <a href={selected.depositProofImage} target="_blank" rel="noreferrer" style={{ display: 'block' }}>
                   <img
-                    src={selected.depositProofImage}
+                    src={selected.depositProofThumb || selected.depositProofImage}
                     alt="Ảnh cọc khách gửi"
+                    loading="lazy"
+                    decoding="async"
                     style={{ width: '100%', maxHeight: 260, objectFit: 'contain', borderRadius: 10, background: '#fff', border: '1px solid var(--am-line)' }}
                   />
                 </a>
@@ -177,7 +196,14 @@ const OrdersTab = ({ initialFilter = 'all', openOrderId = null, onConsumeOpen })
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
               {proof.map((url, idx) => (
                 <div key={`${url}-${idx}`} style={{ position: 'relative', width: 68, height: 68, borderRadius: 10, overflow: 'hidden', border: '1px solid var(--am-line)' }}>
-                  <img src={url} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                  <img
+                    src={proofThumbList[idx] || url}
+                    alt=""
+                    loading="lazy"
+                    decoding="async"
+                    style={{ width: '100%', height: '100%', objectFit: 'cover', cursor: 'zoom-in' }}
+                    onClick={() => window.open(url, '_blank')}
+                  />
                   <button type="button" onClick={() => removeProof(idx)} style={{ position: 'absolute', top: 2, right: 2, width: 18, height: 18, borderRadius: '50%', border: 0, background: 'rgba(0,0,0,.65)', color: '#fff', fontSize: 11, lineHeight: '18px', padding: 0 }}>×</button>
                 </div>
               ))}

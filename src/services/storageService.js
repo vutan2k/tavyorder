@@ -76,7 +76,50 @@ export const uploadOrderImage = async (file, orderId, kind = 'proof') => {
     cacheControl: 'public, max-age=31536000, immutable'
   });
   const url = await getDownloadURL(storageRef);
-  return { url, path, size: blob.size };
+
+  // Thumb 320px để list/timeline không phải tải ảnh full.
+  let thumbUrl = '';
+  try {
+    const thumbBlob = await compressImageToBlob(file, { maxDimension: 320, maxBytes: 30 * 1024 });
+    const thumbPath = path.replace(/\.jpg$/, '-thumb.jpg');
+    const thumbRef = ref(storage, thumbPath);
+    await uploadBytes(thumbRef, thumbBlob, {
+      contentType: 'image/jpeg',
+      cacheControl: 'public, max-age=31536000, immutable'
+    });
+    thumbUrl = await getDownloadURL(thumbRef);
+  } catch {
+    thumbUrl = '';
+  }
+
+  return { url, thumbUrl, path, size: blob.size };
+};
+
+/**
+ * Ảnh cọc khách gửi: upload thẳng Storage, KHÔNG cần đăng nhập (rules chỉ cho create).
+ * Trả về { url, thumbUrl, path } — doc đơn chỉ lưu URL.
+ */
+export const uploadGuestOrderImage = async (file, orderId) => {
+  if (!storage) throw new Error('Firebase Storage chưa được khởi tạo');
+  if (!orderId) throw new Error('Thiếu mã đơn hàng');
+
+  const blob = await compressImageToBlob(file, { maxDimension: 1000, maxBytes: 250 * 1024 });
+  const thumbBlob = await compressImageToBlob(file, { maxDimension: 320, maxBytes: 30 * 1024 });
+  const basePath = `orders/${orderId}/deposit-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+
+  const mainRef = ref(storage, `${basePath}.jpg`);
+  await uploadBytes(mainRef, blob, {
+    contentType: 'image/jpeg',
+    cacheControl: 'public, max-age=31536000, immutable'
+  });
+  const thumbRef = ref(storage, `${basePath}-thumb.jpg`);
+  await uploadBytes(thumbRef, thumbBlob, {
+    contentType: 'image/jpeg',
+    cacheControl: 'public, max-age=31536000, immutable'
+  });
+
+  const [url, thumbUrl] = await Promise.all([getDownloadURL(mainRef), getDownloadURL(thumbRef)]);
+  return { url, thumbUrl, path: `${basePath}.jpg` };
 };
 
 export const deleteOrderImageByUrl = async (url) => {

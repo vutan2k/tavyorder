@@ -3,6 +3,7 @@ import { useParams, useNavigate, Link } from 'react-router-dom';
 import { AppContext } from '../context/AppContext';
 import { doc, onSnapshot, updateDoc, serverTimestamp } from 'firebase/firestore';
 import { db } from '../firebase';
+import { uploadGuestOrderImage } from '../services/storageService';
 import { Helmet } from 'react-helmet-async';
 import confetti from 'canvas-confetti';
 import {
@@ -46,6 +47,7 @@ export default function PaymentPage() {
   const [isDownloading, setIsDownloading] = useState(false);
   const [isUploadingProof, setIsUploadingProof] = useState(false);
   const [proofImageBase64, setProofImageBase64] = useState(null);
+  const [proofFile, setProofFile] = useState(null);
   const [proofSuccessMsg, setProofSuccessMsg] = useState('');
 
   // 1. Realtime listener cho đơn hàng
@@ -290,6 +292,7 @@ export default function PaymentPage() {
     }
     try {
       const compressedBase64 = await compressProofImage(file);
+      setProofFile(file);
       setProofImageBase64(compressedBase64);
     } catch {
       alert('Không thể xử lý ảnh biên lai. Vui lòng thử ảnh khác.');
@@ -301,8 +304,24 @@ export default function PaymentPage() {
     if (!proofImageBase64 || !orderId) return;
     setIsUploadingProof(true);
     try {
+      let proofUrl = proofImageBase64;
+      let proofThumb = '';
+      let proofPath = '';
+      try {
+        if (!proofFile) throw new Error('Thiếu file ảnh');
+        const uploaded = await uploadGuestOrderImage(proofFile, orderId);
+        proofUrl = uploaded.url;
+        proofThumb = uploaded.thumbUrl;
+        proofPath = uploaded.path;
+      } catch (uploadErr) {
+        // Dự phòng: ảnh nén ≤380KB vẫn lưu được trong doc nếu Storage bị chặn.
+        console.warn('Upload Storage thất bại, dùng base64 dự phòng:', uploadErr);
+      }
+
       await updateDoc(doc(db, 'orders', orderId), {
-        depositProofImage: proofImageBase64,
+        depositProofImage: proofUrl,
+        depositProofThumb: proofThumb,
+        depositProofPath: proofPath,
         depositProofUploadedAt: new Date().toISOString(),
         customerReportedPaid: true,
         updatedAt: serverTimestamp(),
