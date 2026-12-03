@@ -5,6 +5,7 @@ import { useToast } from '../components/ToastContext';
 import CascadingAddressSelector from '../components/CascadingAddressSelector';
 import { ShieldCheck, CreditCard, Upload, ShoppingBag, ArrowLeft, CheckCircle } from 'lucide-react';
 import confetti from 'canvas-confetti';
+import { compressImageToDataUrl } from '../services/storageService';
 
 export default function CheckoutPage() {
   const { cart, clearCart, createOrder, rates, currentUser, updateUserProfile } = useContext(AppContext);
@@ -60,22 +61,24 @@ export default function CheckoutPage() {
   }, [fullAddress]);
 
   // Handle image upload and convert to base64
-  const handleFileChange = (e) => {
-    const file = e.target.files[0];
+  const handleFileChange = async (e) => {
+    const file = e.target.files?.[0];
     if (!file) return;
 
-    if (file.size > 2 * 1024 * 1024) {
-      showToast('Ảnh biên lai không được vượt quá 2MB!', 'error');
+    if (file.size > 20 * 1024 * 1024) {
+      showToast('Ảnh biên lai quá lớn (tối đa 20MB)!', 'error');
       return;
     }
 
     setReceiptFile(file);
-
-    const reader = new FileReader();
-    reader.onloadend = () => {
-      setReceiptBase64(reader.result);
-    };
-    reader.readAsDataURL(file);
+    try {
+      // Nén trước khi lưu: base64 ảnh gốc dễ vượt 1MiB/doc Firestore khiến đơn tạo thất bại.
+      const b64 = await compressImageToDataUrl(file, { maxDimension: 1400, maxBytes: 380 * 1024 });
+      setReceiptBase64(b64);
+    } catch {
+      setReceiptBase64('');
+      showToast('Không xử lý được ảnh biên lai. Vui lòng chọn ảnh JPG/PNG khác.', 'error');
+    }
   };
 
   const handleConfirmCheckout = async (e) => {

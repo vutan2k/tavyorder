@@ -153,6 +153,24 @@ const OrdersTab = ({ initialFilter = 'all', openOrderId = null, onConsumeOpen })
             ))}
           </div>
 
+          {selected.depositProofImage && (
+            <>
+              <div className="am-sec">Ảnh cọc khách gửi</div>
+              <div className="am-card" style={{ padding: 14 }}>
+                <a href={selected.depositProofImage} target="_blank" rel="noreferrer" style={{ display: 'block' }}>
+                  <img
+                    src={selected.depositProofImage}
+                    alt="Ảnh cọc khách gửi"
+                    style={{ width: '100%', maxHeight: 260, objectFit: 'contain', borderRadius: 10, background: '#fff', border: '1px solid var(--am-line)' }}
+                  />
+                </a>
+                <div style={{ fontSize: 12, color: 'var(--am-muted)', marginTop: 6 }}>
+                  Bấm ảnh để xem lớn{selected.depositProofUploadedAt ? ` · Gửi ${fmtDate(selected.depositProofUploadedAt)}` : ''}
+                </div>
+              </div>
+            </>
+          )}
+
           <div className="am-sec">Ảnh bằng chứng gửi khách</div>
           <div className="am-card" style={{ padding: 14 }}>
             {proof.length === 0 && <div style={{ fontSize: 13, color: 'var(--am-muted)', marginBottom: 10 }}>Chưa có ảnh. Khách sẽ thấy ảnh ngay khi lưu.</div>}
@@ -177,7 +195,7 @@ const OrdersTab = ({ initialFilter = 'all', openOrderId = null, onConsumeOpen })
                 accept="image/*"
                 multiple
                 style={{ display: 'none' }}
-                onChange={(e) => { const f = e.target.files; e.target.value = ''; uploadProof(f); }}
+                onChange={(e) => { const files = Array.from(e.target.files || []); e.target.value = ''; uploadProof(files); }}
               />
             </div>
             {msg && <div style={{ marginTop: 10, fontSize: 12.5, color: msg.includes('Đã') ? 'var(--am-ok)' : 'var(--am-danger)' }}>{msg}</div>}

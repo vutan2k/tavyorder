@@ -1147,9 +1147,9 @@ export default function AdminOrderManager({ isDark: isDarkProp } = {}) {
                       disabled={isUploadingProofImages}
                       style={{ display: 'none' }}
                       onChange={(e) => {
-                        const files = e.target.files;
+                        const files = Array.from(e.target.files || []);
                         e.target.value = '';
-                        if (files?.length) handleUploadProofImages(files);
+                        if (files.length) handleUploadProofImages(files);
                       }}
                     />
                     {isUploadingProofImages ? '...' : '+ Thêm ảnh'}

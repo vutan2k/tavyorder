@@ -216,7 +216,10 @@ export function sanitizeOrderPayload(orderData) {
     sanitized.packingVideoUrl = sanitizeUrl(sanitized.packingVideoUrl, '');
   }
   if ('depositProofImage' in sanitized) {
-    sanitized.depositProofImage = sanitizeUrl(sanitized.depositProofImage, '');
+    // Ảnh cọc của khách là data URL (base64) — sanitizeUrl chỉ nhận http(s) nên trước đây bị xoá sạch.
+    const rawProof = typeof sanitized.depositProofImage === 'string' ? sanitized.depositProofImage.trim() : '';
+    const isInlineImage = /^data:image\/(jpeg|jpg|png|webp);base64,/i.test(rawProof) && rawProof.length <= 900000;
+    sanitized.depositProofImage = isInlineImage ? rawProof : sanitizeUrl(rawProof, '');
   }
 
   return sanitized;

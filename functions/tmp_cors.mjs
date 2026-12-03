@@ -1,0 +1,17 @@
+import fs from 'fs';
+import {GoogleAuth} from 'google-auth-library';
+import admin from 'firebase-admin';
+const sa=JSON.parse(fs.readFileSync('/Users/tan/.tavy_secrets/tavyorder-b468df3c9f69.json','utf8'));
+const auth=new GoogleAuth({credentials:sa, scopes:['https://www.googleapis.com/auth/cloud-platform']});
+const t=(await (await auth.getClient()).getAccessToken()).token;
+const H={Authorization:'Bearer '+t};
+const r=await fetch('https://storage.googleapis.com/storage/v1/b/tavyorder.firebasestorage.app?fields=cors,location,iamConfiguration',{headers:H});
+console.log('BUCKET',r.status, JSON.stringify((await r.json()).cors||'NO CORS'));
+admin.initializeApp({credential:admin.credential.cert(sa)});
+const snap=await admin.firestore().collection('orders').get();
+let imgs=0, latest=[];
+snap.forEach(d=>{const x=d.data();const pi=Array.isArray(x.proofImages)?x.proofImages:[];imgs+=pi.length;latest.push({code:x.orderCode||d.id,status:x.status,imgs:pi.length,upd:String(x.updatedAt?.toDate?.()||x.updatedAt||'')});});
+console.log('ORDERS',snap.size,'total proofImages',imgs);
+latest.sort((a,b)=>String(b.upd).localeCompare(String(a.upd)));
+for(const l of latest.slice(0,10)) console.log(' ',l.code,'|',l.status,'| imgs',l.imgs,'|',l.upd.slice(0,24));
+process.exit(0);

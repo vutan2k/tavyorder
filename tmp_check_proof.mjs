@@ -1,0 +1,17 @@
+import admin from 'firebase-admin';
+import fs from 'fs';
+const sa=JSON.parse(fs.readFileSync('/Users/tan/.tavy_secrets/tavyorder-b468df3c9f69.json','utf8'));
+admin.initializeApp({credential: admin.credential.cert(sa)});
+const db=admin.firestore();
+const snap=await db.collection('orders').orderBy('updatedAt','desc').limit(15).get().catch(async e=>{console.log('orderBy fail',e.message);return db.collection('orders').limit(15).get();});
+snap.forEach(d=>{const x=d.data();const pi=Array.isArray(x.proofImages)?x.proofImages:[];console.log((x.orderCode||d.id).slice(0,24),'|',x.status,'|',JSON.stringify(x.updatedAt||x.createdAt||'').slice(0,30),'| imgs',pi.length,'|',pi.slice(0,2).map(u=>String(u).slice(0,60)));});
+console.log('--- storage ---');
+const {GoogleAuth}=await import('google-auth-library');
+const auth=new GoogleAuth({credentials:sa});
+const client=await auth.getClient();
+const t=(await client.getAccessToken()).token;
+const r=await fetch('https://storage.googleapis.com/storage/v1/b/tavyorder.firebasestorage.app/o?prefix=orders/&maxResults=30&fields=items(name,size,updated)',{headers:{Authorization:'Bearer '+t}});
+const j=await r.json();
+console.log('storage status',r.status,'objects',(j.items||[]).length);
+for(const it of (j.items||[]).slice(-10)) console.log(it.updated.slice(0,19), Math.round(it.size/1024)+'KB', it.name);
+process.exit(0);
