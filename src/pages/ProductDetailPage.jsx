@@ -139,6 +139,9 @@ export default function ProductDetailPage() {
     let found = allProducts.find(p => {
       if (!p) return false;
       const pGoodsNo = String(p.goodsNo || p.id || '').toUpperCase();
+      // id là khoá cũ trong URL; goodsNo có thể đã đổi sang listing OY mới (offers)
+      const pId = String(p.id || '').toUpperCase();
+      if (pId && goodsNo && pId === goodsNo) return true;
       if (pGoodsNo && goodsNo && pGoodsNo === goodsNo) return true;
       if (generateProductSlug(p) === slug) return true;
       return false;

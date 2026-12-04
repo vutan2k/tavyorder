@@ -146,9 +146,16 @@ export async function syncProductFromLive(key, data) {
     ratesGlobal = rates;
 
     const ref = store.collection('products').doc(goodsNo);
-    const snap = await ref.get();
+    let snap = await ref.get();
+    // Sản phẩm có thể đã đổi goodsNo sang listing mới (offers). Tìm theo field goodsNo trước.
+    if (!snap.exists) {
+      const byGoods = await store.collection('products').where('goodsNo', '==', goodsNo).limit(1).get();
+      if (!byGoods.empty) snap = await byGoods.docs[0].ref.get();
+    }
     const p = snap.exists ? snap.data() : null;
     if (!p) return false;
+    // Chỉ đồng bộ từ listing đang là active; offer cũ không được ghi đè trạng thái.
+    if (p.goodsNo && String(p.goodsNo) !== String(goodsNo)) return false;
     if (p.status === 'archived' || p.isActive === false) return false;
 
     const liveOpts = data.options.filter((o) => o && o.p > 0);
@@ -177,7 +184,7 @@ export async function syncProductFromLive(key, data) {
     if (JSON.stringify(p.options || []) !== JSON.stringify(options)) patch.options = options;
     if (!Object.keys(patch).length) return false;
     patch.optionsSyncedAt = new Date().toISOString();
-    await ref.update(patch);
+    await snap.ref.update(patch);
     console.log(`[catalog-sync] ${goodsNo} -> ${sale} KRW / ${base.priceVnd} VND`);
     return true;
   }).catch((e) => { console.warn('[catalog-sync] failed:', String(e.message || e).slice(0, 160)); return false; });

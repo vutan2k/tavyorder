@@ -38,7 +38,16 @@ const norm = (s) => String(s || '').toLowerCase()
   .replace(/[\s[\](){}·,_\-/＋+]/g, '');
 
 const manifest = JSON.parse(fs.readFileSync('server/catalog-150.json', 'utf8'));
-const oySkus = manifest.filter((x) => x.source === 'oy' && x.goodsNo).map((x) => x.goodsNo);
+const manifestSkus = manifest.filter((x) => x.source === 'oy' && x.goodsNo).map((x) => x.goodsNo);
+
+const productsSnap = await db.collection('products').get();
+const productSkus = [];
+productsSnap.forEach((d) => {
+  const v = d.data();
+  if (v.goodsNo) productSkus.push(v.goodsNo);
+  for (const o of (Array.isArray(v.offers) ? v.offers : [])) if (o?.goodsNo) productSkus.push(o.goodsNo);
+});
+const oySkus = [...new Set([...manifestSkus, ...productSkus])];
 
 // đọc mirror theo lô 300
 const cacheRef = db.collection('price_cache');
@@ -55,7 +64,6 @@ for (let i = 0; i < oySkus.length; i += 300) {
 }
 console.log(`mirror: ${live.size}/${oySkus.length} SKU có options`);
 
-const productsSnap = await db.collection('products').get();
 const targets = [];
 productsSnap.forEach((d) => {
   const v = d.data();
