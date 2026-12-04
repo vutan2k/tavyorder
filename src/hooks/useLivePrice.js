@@ -32,6 +32,10 @@ function dbPriceRefs(product) {
 export default function useLivePrice(product) {
   const [state, setState] = useState({ status: 'idle' });
   const id = product?.goodsNo || product?.id;
+  // offers đổi (relink sang listing OY mới) thì phải lấy lại giá dù id cũ không đổi.
+  const offerKey = Array.isArray(product?.offers)
+    ? product.offers.map((o) => `${o?.goodsNo}:${o?.inStock ? 1 : 0}`).join(',')
+    : '';
 
   useEffect(() => {
     if (!id) {
@@ -83,7 +87,7 @@ export default function useLivePrice(product) {
       });
     return () => { alive = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [id]);
+  }, [id, offerKey]);
 
   return state;
 }

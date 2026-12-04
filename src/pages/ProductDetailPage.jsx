@@ -266,10 +266,16 @@ export default function ProductDetailPage() {
     if (!liveOk || !hasOptions || !activeOption) return null;
     const list = Array.isArray(live.options) ? live.options : [];
     if (!list.length) return null;
+    // OY option number ổn định hơn tên (tên Hàn đổi theo đợt 기획); ưu tiên số phân loại.
+    const no = String(activeOption.live_option_no || '').trim();
+    if (no) {
+      const byNo = list.find((o) => o && String(o.o || '').trim() === no);
+      if (byNo) return byNo;
+    }
     const key = normOptName(activeOption.name_kr || activeOption.name || activeOption.name_vi);
-    if (!key) return null;
+    if (!key) return list.length === options.length ? list[selectedOptionIndex] || null : null;
     return list.find((o) => o && normOptName(o.n) === key) || null;
-  }, [liveOk, hasOptions, activeOption, live.options]);
+  }, [liveOk, hasOptions, activeOption, live.options, options.length, selectedOptionIndex]);
   const liveOptionSoldOut = Boolean(activeLiveOption?.s);
   const liveOptionsByName = useMemo(() => {
     const map = new Map();
@@ -288,15 +294,19 @@ export default function ProductDetailPage() {
   const priceUnavailable = liveStatus === 'failed';
   const priceMismatch = liveStatus === 'mismatch';
   const priceSoldOut = activeLiveOption ? liveOptionSoldOut : (liveOk && !hasOptions && Boolean(live.soldOut));
+  // Live là nguồn chuẩn khi khớp được phân loại: OY có thể đổi goodsNo/listing (offers)
+  // trong khi trạng thái trong DB còn của listing cũ.
+  const liveAuthoritative = liveOk && (hasOptions ? Boolean(activeLiveOption) : true);
   const isArchivedProduct = product?.status === 'archived' || product?.isActive === false || Boolean(product?.archivedAt);
   const isUnsellableProduct = product?.isSellable === false;
   const priceBlocked = priceUnavailable || priceMismatch;
-  const canBuy = !isArchivedProduct && !isUnsellableProduct && liveStatus === 'ok' && !isCurrentOptionSoldOut && !priceBlocked && !priceSoldOut;
+  const soldOutForBuy = liveAuthoritative ? priceSoldOut : isCurrentOptionSoldOut;
+  const canBuy = !isArchivedProduct && !isUnsellableProduct && liveStatus === 'ok' && !soldOutForBuy && !priceBlocked;
   const productSoldOut = Boolean(
     product?.is_sold_out || product?.isSoldOut ||
     product?.status === 'out_of_stock' || product?.status === 'sold_out'
   );
-  const soldOutNow = isCurrentOptionSoldOut || priceSoldOut || productSoldOut;
+  const soldOutNow = liveAuthoritative ? priceSoldOut : (isCurrentOptionSoldOut || productSoldOut);
   const actionLabel = isArchivedProduct ? 'Ngừng bán'
     : priceLoading ? 'Đang kiểm tra giá'
     : soldOutNow ? 'Hết hàng'
@@ -777,8 +787,21 @@ export default function ProductDetailPage() {
                 }}>
                   {options.map((opt, oIdx) => {
                     const isSelected = selectedOptionIndex === oIdx;
-                    const lvOpt = liveOptionsByName.get(normOptName(opt.name_kr || opt.name || opt.name_vi));
-                    const isSoldOut = Boolean(opt.is_sold_out || opt.status === 'out_of_stock' || lvOpt?.s);
+                    const lvOpt = (() => {
+                      if (!liveOk) return null;
+                      const list = Array.isArray(live.options) ? live.options : [];
+                      if (!list.length) return null;
+                      const no = String(opt.live_option_no || '').trim();
+                      if (no) {
+                        const byNo = list.find((x) => x && String(x.o || '').trim() === no);
+                        if (byNo) return byNo;
+                      }
+                      const key = normOptName(opt.name_kr || opt.name || opt.name_vi);
+                      if (!key) return list.length === options.length ? list[oIdx] || null : null;
+                      return list.find((x) => x && normOptName(x.n) === key) || null;
+                    })();
+                    // Live là nguồn chuẩn khi khớp được phân loại (DB có thể còn trạng thái listing cũ)
+                    const isSoldOut = lvOpt ? Boolean(lvOpt.s) : Boolean(opt.is_sold_out || opt.status === 'out_of_stock');
                     const displayName = getOptionDisplayName(opt, oIdx);
                     const optWon = (lvOpt && Number(lvOpt.p) > 0 ? Number(lvOpt.p) : (liveOk && liveMatchedOptionIdx === oIdx ? Number(live.won) : 0)) || Number(opt.price_krw || opt.price || opt.sale_price || activeWonPrice) || 0;
                     const optVnd = Math.round(optWon * effectiveKrwRate);
