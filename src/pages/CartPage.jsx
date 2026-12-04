@@ -9,7 +9,7 @@ import Footer from '../components/Footer';
 import confetti from 'canvas-confetti';
 import { useToast } from '../components/ToastContext';
 import verifyCart from '../services/priceVerify';
-import { postAlert } from '../services/livePrice';
+import { postAlert, getLivePrice } from '../services/livePrice';
 import {
   isHoneypotTriggered,
   checkOrderRateLimit,
@@ -71,8 +71,44 @@ export default function CartPage() {
   const formatVnd = (n) => (n || n === 0) ? `${new Intl.NumberFormat('vi-VN').format(Math.round(n))} VNĐ` : '0 VNĐ';
   const formatKrw = (n) => new Intl.NumberFormat('ko-KR').format(n) + ' ₩';
 
+  // Làm mới giá live khi mở giỏ: giỏ có thể giữ giá lúc thêm, OY đã đổi giá/hết hàng sau đó.
+  const [liveMap, setLiveMap] = useState({});
+  const cartKey = (cart || []).map((i) => i?.goodsNo || i?.id || '').join(',');
+  useEffect(() => {
+    let cancelled = false;
+    const items = (cart || []).slice(0, 6);
+    (async () => {
+      for (const it of items) {
+        const key = String(it?.goodsNo || it?.id || '');
+        if (!key) continue;
+        try {
+          const r = await getLivePrice(it);
+          if (cancelled) return;
+          if (r && Number(r.won) > 0) {
+            setLiveMap((m) => ({ ...m, [key]: { won: Number(r.won), soldOut: Boolean(r.soldOut) } }));
+          }
+        } catch { /* giữ giá cũ; Gate 2 vẫn chặn khi đặt */ }
+      }
+    })();
+    return () => { cancelled = true; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cartKey]);
+
+
   // Đối chiếu giá sản phẩm/biến thể trực tiếp từ danh mục gốc (products) để chống sửa giá trong localStorage
   const resolveCatalogItem = (item) => {
+    const liveKey = String(item?.goodsNo || item?.id || '');
+    const liveHit = liveMap[liveKey];
+    if (liveHit && liveHit.won > 0) {
+      return {
+        ...item,
+        foreignPrice: liveHit.won,
+        price: liveHit.won,
+        priceVnd: Math.round(liveHit.won * krwRate * serviceFeeMultiplier),
+        priceSource: 'live',
+        unavailable: liveHit.soldOut || Boolean(item?.unavailable),
+      };
+    }
     // Giá đã lấy trực tiếp từ nguồn ở trang chi tiết → không ghi đè bằng giá DB.
     if (item?.priceSource === 'live' && Number(item.foreignPrice) > 0) return item;
     const itemId = item?.goodsNo || item?.id;
@@ -378,7 +414,7 @@ export default function CartPage() {
                       </div>
                       <div style={{ textAlign: 'right' }}>
                         <div style={{ fontWeight: 800, color: 'var(--text-dark)', fontSize: '1.05rem' }}>
-                          {formatKrw((Number(item.foreignPrice ?? item.priceKrw ?? item.priceWon ?? item.price) || 0) * (Number(item.qty) || 1))}
+                          {formatKrw((Number(resolveCatalogItem(item).foreignPrice ?? item.priceKrw ?? item.priceWon ?? item.price) || 0) * (Number(item.qty) || 1))}
                         </div>
                         <div style={{ fontSize: '0.85rem', fontWeight: 700, color: '#2563EB', marginTop: '2px' }}>
                           ~ {formatVnd(getItemUnitVnd(item) * (Number(item.qty) || 1))}
