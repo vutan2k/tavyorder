@@ -55,3 +55,5 @@
 [2026-12-02T20:05:16.799Z]  @firebase/firestore: Firestore (12.18.0): GrpcConnection RPC 'Listen' stream 0x66861c84 error. Code: 13 Message: 13 INTERNAL: Received RST_STREAM with code 2 (Internal server error)
 [2026-12-02T22:51:39.197Z]  @firebase/firestore: Firestore (12.18.0): GrpcConnection RPC 'Listen' stream 0x66861c88 error. Code: 13 Message: 13 INTERNAL: Received RST_STREAM with code 2 (Internal server error)
 [2026-12-03T03:10:11.025Z]  @firebase/firestore: Firestore (12.18.0): GrpcConnection RPC 'Listen' stream 0x7afe67e7 error. Code: 13 Message: 13 INTERNAL: Received RST_STREAM with code 2 (Internal server error)
+[2026-12-03T17:04:51.980Z]  @firebase/firestore: Firestore (12.18.0): GrpcConnection RPC 'Listen' stream 0x7afe67f7 error. Code: 13 Message: 13 INTERNAL: Received RST_STREAM with code 2 (Internal server error)
+[2026-12-03T22:19:31.589Z]  @firebase/firestore: Firestore (12.18.0): GrpcConnection RPC 'Listen' stream 0x7afe67fe error. Code: 13 Message: 13 INTERNAL: Received RST_STREAM with code 2 (Internal server error)

@@ -59,6 +59,26 @@ export async function getManifestEntry(product) {
 }
 
 /**
+ * Danh sách goodsNo nên thử cho 1 sản phẩm OY.
+ * Thứ tự: offer còn hàng (priority nhỏ trước) → goodsNo hiện tại → offer cũ.
+ * OY xoay promo/đổi goodsNo liên tục nên 1 sản phẩm có thể có nhiều listing.
+ */
+function oyCandidates(product, entry) {
+  const list = [];
+  const push = (g) => {
+    const v = g ? String(g) : '';
+    if (v && !list.includes(v)) list.push(v);
+  };
+  const offers = Array.isArray(product?.offers)
+    ? [...product.offers].sort((a, b) => (a?.priority ?? 9) - (b?.priority ?? 9))
+    : [];
+  for (const o of offers) if (o?.inStock !== false) push(o.goodsNo);
+  push(entry?.goodsNo);
+  for (const o of offers) push(o?.goodsNo);
+  return list.slice(0, 3);
+}
+
+/**
  * @returns {Promise<{ok:boolean, won?:number, originWon?:number, soldOut?:boolean,
  *   ageSec?:number, error?:string, source?:'api'|'batch'}>}
  */
@@ -68,8 +88,23 @@ export async function getLivePrice(product, { force = false, withOptions = false
     return { ok: false, error: 'unmapped' };
   }
 
-  const key = entry.source === 'oy' ? `oy:${entry.goodsNo}` : `mall:${entry.url}`;
+  if (entry.source !== 'oy') {
+    const key = `mall:${entry.url}`;
+    return fetchOne(entry, key, { force, withOptions });
+  }
 
+  const goodsNos = oyCandidates(product, entry);
+  let last = null;
+  for (const goodsNo of goodsNos) {
+    const key = `oy:${goodsNo}`;
+    const r = await fetchOne({ ...entry, goodsNo }, key, { force, withOptions });
+    if (r?.ok && !r.soldOut) return r;
+    last = r || last;
+  }
+  return last || { ok: false, error: 'price_unavailable' };
+}
+
+async function fetchOne(entry, key, { force = false, withOptions = false } = {}) {
   if (!force && !withOptions && batchCache.data && Date.now() - batchCache.at < BATCH_TTL_MS) {
     const hit = batchCache.data[key];
     if (hit?.ok) {

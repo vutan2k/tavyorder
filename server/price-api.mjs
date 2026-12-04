@@ -265,7 +265,7 @@ const server = http.createServer(async (req, res) => {
       if (!isLoopback) return send(res, 403, { ok: false, error: 'loopback_only' });
       let body = '';
       for await (const chunk of req) body += chunk;
-      const list = [...new Set((JSON.parse(body || '{}').goodsNo || []).filter(Boolean))].slice(0, 400);
+      const list = [...new Set((JSON.parse(body || '{}').goodsNo || []).filter(Boolean))].slice(0, 600);
       if (!list.length) return send(res, 400, { ok: false, error: 'goodsNo required' });
       (async () => {
         const t0 = Date.now();

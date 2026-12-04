@@ -12,7 +12,7 @@ import { execFile } from 'node:child_process';
 
 const API = process.env.PRICE_API || 'http://127.0.0.1:8787';
 const MANIFEST = JSON.parse(fs.readFileSync(new URL('./catalog-150.json', import.meta.url), 'utf8'));
-const OY_INTERVAL_MS = Number(process.env.OY_SWEEP_INTERVAL_MS || 20 * 60 * 1000);
+const OY_INTERVAL_MS = Number(process.env.OY_SWEEP_INTERVAL_MS || 30 * 60 * 1000);
 const MALL_INTERVAL_MS = Number(process.env.MALL_SWEEP_INTERVAL_MS || 60 * 60 * 1000);
 const args = process.argv.slice(2);
 const ONCE = args.includes('--once');
@@ -21,8 +21,37 @@ const ONLY = (args.find((a) => a.startsWith('--only=')) || '').split('=')[1];
 const CHUNK = Number((args.find((a) => a.startsWith('--chunk=')) || '').split('=')[1] || 0);
 const CURSOR_FILE = new URL('./.oy-sweep-cursor.json', import.meta.url);
 
-const oySkus = MANIFEST.filter((x) => x.source === 'oy' && x.goodsNo).map((x) => x.goodsNo);
+const oyManifestSkus = MANIFEST.filter((x) => x.source === 'oy' && x.goodsNo).map((x) => x.goodsNo);
+let oySkus = oyManifestSkus;
 const mallItems = MANIFEST.filter((x) => x.source === 'mall' && x.url);
+
+// Offer phụ (goodsNo thay thế khi OY xoay promo) nằm trong products.offers.
+// Đọc public REST để sweep luôn có mirror cho offer mới.
+async function refreshOySkus() {
+  const extra = new Set();
+  const base = 'https://firestore.googleapis.com/v1/projects/tavyorder/databases/(default)/documents/products';
+  let pageToken = '';
+  try {
+    do {
+      const url = `${base}?pageSize=300&mask.fieldPaths=offers${pageToken ? `&pageToken=${encodeURIComponent(pageToken)}` : ''}`;
+      const r = await fetch(url, { signal: AbortSignal.timeout(15000) });
+      if (!r.ok) throw new Error(`http_${r.status}`);
+      const d = await r.json();
+      for (const doc of d.documents || []) {
+        const vals = doc?.fields?.offers?.arrayValue?.values || [];
+        for (const v of vals) {
+          const g = v?.mapValue?.fields?.goodsNo?.stringValue;
+          if (g) extra.add(g);
+        }
+      }
+      pageToken = d.nextPageToken || '';
+    } while (pageToken);
+    oySkus = [...new Set([...oyManifestSkus, ...extra])];
+    log(`offers: ${extra.size} goodsNo phụ, tổng sweep ${oySkus.length}`);
+  } catch (e) {
+    log(`offers load fail: ${String(e).slice(0, 100)} (giữ ${oySkus.length})`);
+  }
+}
 
 const log = (...a) => console.log(`[${new Date().toISOString().slice(11, 19)}]`, ...a);
 
@@ -85,6 +114,8 @@ async function loop(name, fn, intervalMs) {
 }
 
 (async () => {
+  await refreshOySkus();
+  setInterval(refreshOySkus, 60 * 60 * 1000).unref?.();
   if (ONLY === 'oy') return loop('oy', sweepOY, OY_INTERVAL_MS);
   if (ONLY === 'mall') return loop('mall', sweepMall, MALL_INTERVAL_MS);
   await Promise.all([loop('oy', sweepOY, OY_INTERVAL_MS), loop('mall', sweepMall, MALL_INTERVAL_MS)]);
