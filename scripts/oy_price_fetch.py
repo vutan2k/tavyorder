@@ -81,6 +81,35 @@ def extract_options(html):
     return out
 
 
+def _detail_options(session, goods_no: str):
+    """Fallback: HTML không nhúng options (RSC đổi layout) → hỏi API detail của OY."""
+    try:
+        r = session.get(
+            f"https://www.oliveyoung.co.kr/goods/api/v1/detail?goodsNo={goods_no}",
+            timeout=15,
+            headers={"Accept": "application/json", "Referer": BASE + goods_no},
+        )
+        if r.status_code != 200:
+            return []
+        data = (r.json() or {}).get("data") or {}
+        arr = data.get("options") or []
+    except Exception:
+        return []
+    out = []
+    for i, o in enumerate(arr):
+        price = o.get("finalPrice") if o.get("finalPrice") is not None else o.get("salePrice")
+        if not price:
+            continue
+        out.append({
+            "o": str(o.get("optionNumber") or o.get("optionNo") or (i + 1)),
+            "n": (o.get("optionName") or "").strip()[:120],
+            "p": int(float(price)),
+            "op": int(float(o.get("salePrice") or price)),
+            "s": bool(o.get("soldOutFlag")),
+        })
+    return out
+
+
 def parse(html):
     sale = re.search(r'text-product-discount-price[^>]*><span>([0-9,]+)</span>', html)
     orig = re.search(r'text-product-original-price[^>]*><span>([0-9,]+)</span>', html)
@@ -130,6 +159,10 @@ def fetch(goods_no: str, session=None, warmup=True, retry_429=True) -> dict:
             "url": url,
         }
 
+    opts = extract_options(r.text)
+    if not opts:
+        opts = _detail_options(s, goods_no)
+
     return {
         "ok": True,
         "source": "oliveyoung",
@@ -138,7 +171,7 @@ def fetch(goods_no: str, session=None, warmup=True, retry_429=True) -> dict:
         "originPrice": origin_price,
         "soldOut": sold_out,
         "title": title,
-        "options": extract_options(r.text),
+        "options": opts,
         "ms": int((time.time() - t0) * 1000),
         "url": url,
     }
