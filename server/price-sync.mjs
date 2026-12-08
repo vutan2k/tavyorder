@@ -12,7 +12,7 @@ import { execFile } from 'node:child_process';
 
 const API = process.env.PRICE_API || 'http://127.0.0.1:8787';
 const MANIFEST = JSON.parse(fs.readFileSync(new URL('./catalog-150.json', import.meta.url), 'utf8'));
-const OY_INTERVAL_MS = Number(process.env.OY_SWEEP_INTERVAL_MS || 30 * 60 * 1000);
+const OY_INTERVAL_MS = Number(process.env.OY_SWEEP_INTERVAL_MS || 2 * 60 * 60 * 1000);
 const MALL_INTERVAL_MS = Number(process.env.MALL_SWEEP_INTERVAL_MS || 60 * 60 * 1000);
 const args = process.argv.slice(2);
 const ONCE = args.includes('--once');
@@ -33,11 +33,16 @@ async function refreshOySkus() {
   let pageToken = '';
   try {
     do {
-      const url = `${base}?pageSize=300&mask.fieldPaths=offers${pageToken ? `&pageToken=${encodeURIComponent(pageToken)}` : ''}`;
+      const url = `${base}?pageSize=300&mask.fieldPaths=offers&mask.fieldPaths=status&mask.fieldPaths=isPublished&mask.fieldPaths=isActive${pageToken ? `&pageToken=${encodeURIComponent(pageToken)}` : ''}`;
       const r = await fetch(url, { signal: AbortSignal.timeout(15000) });
       if (!r.ok) throw new Error(`http_${r.status}`);
       const d = await r.json();
       for (const doc of d.documents || []) {
+        // chỉ lấy offer của sản phẩm đang bán (bỏ archived/ngừng publish)
+        const f = doc?.fields || {};
+        if (f?.status?.stringValue === 'archived') continue;
+        if (f?.isPublished?.booleanValue === false) continue;
+        if (f?.isActive?.booleanValue === false) continue;
         const vals = doc?.fields?.offers?.arrayValue?.values || [];
         for (const v of vals) {
           const g = v?.mapValue?.fields?.goodsNo?.stringValue;

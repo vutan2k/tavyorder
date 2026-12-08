@@ -57,3 +57,8 @@
 [2026-12-03T03:10:11.025Z]  @firebase/firestore: Firestore (12.18.0): GrpcConnection RPC 'Listen' stream 0x7afe67e7 error. Code: 13 Message: 13 INTERNAL: Received RST_STREAM with code 2 (Internal server error)
 [2026-12-03T17:04:51.980Z]  @firebase/firestore: Firestore (12.18.0): GrpcConnection RPC 'Listen' stream 0x7afe67f7 error. Code: 13 Message: 13 INTERNAL: Received RST_STREAM with code 2 (Internal server error)
 [2026-12-03T22:19:31.589Z]  @firebase/firestore: Firestore (12.18.0): GrpcConnection RPC 'Listen' stream 0x7afe67fe error. Code: 13 Message: 13 INTERNAL: Received RST_STREAM with code 2 (Internal server error)
+[2026-12-04T20:39:58.337Z]  @firebase/firestore: Firestore (12.18.0): GrpcConnection RPC 'Listen' stream 0x7afe6817 error. Code: 13 Message: 13 INTERNAL: Received RST_STREAM with code 2 (Internal server error)
+[2026-12-05T01:20:14.846Z]  @firebase/firestore: Firestore (12.18.0): GrpcConnection RPC 'Listen' stream 0x7afe681e error. Code: 14 Message: 14 UNAVAILABLE: read ECONNRESET
+[2026-12-05T10:41:42.722Z]  @firebase/firestore: Firestore (12.18.0): GrpcConnection RPC 'Listen' stream 0x7afe6829 error. Code: 14 Message: 14 UNAVAILABLE: read ECONNRESET
+[2026-12-05T13:45:58.780Z]  @firebase/firestore: Firestore (12.18.0): GrpcConnection RPC 'Listen' stream 0x7afe682d error. Code: 1 Message: 1 CANCELLED: Call cancelled
+[2026-12-07T22:23:57.116Z]  @firebase/firestore: Firestore (12.18.0): GrpcConnection RPC 'Listen' stream 0x7afe686c error. Code: 13 Message: 13 INTERNAL: Received RST_STREAM with code 2 (Internal server error)

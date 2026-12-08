@@ -6,6 +6,7 @@ Cookie lưu tại ~/.cache/tavy/oy_cookies.json để tái sử dụng giữa c�
 """
 import json
 import os
+import random
 import re
 import sys
 import time
@@ -162,15 +163,19 @@ def batch(gap_ms: int = 2000):
         t0 = time.time()
         out = fetch(g, session=s, warmup=False, retry_429=False)
         if out.get("status") == 429:
-            time.sleep(60)
-            out = fetch(g, session=s, warmup=False, retry_429=False)
-        if out.get("status") == 429:
-            out = {"ok": False, "error": "rate_limited", "status": 429, "goodsNo": g}
+            # Session đã bị Akamai khoá: retry trên chính session này chỉ tốn 60s/SKU
+            # rồi vẫn 429 (đo 6/12/2026: 29 SKU/30 phút, fail 100%).
+            # Báo kết quả cho parent rồi thoát(3) để parent spawn session mới.
+            sys.stdout.write(json.dumps(
+                {"ok": False, "error": "rate_limited", "status": 429, "goodsNo": g},
+                ensure_ascii=False) + "\n")
+            sys.stdout.flush()
+            sys.exit(3)
         out.setdefault("goodsNo", g)
         out["batchMs"] = int((time.time() - t0) * 1000)
         sys.stdout.write(json.dumps(out, ensure_ascii=False) + "\n")
         sys.stdout.flush()
-        time.sleep(gap)
+        time.sleep(gap * random.uniform(0.7, 1.3))
 
 
 if __name__ == "__main__":

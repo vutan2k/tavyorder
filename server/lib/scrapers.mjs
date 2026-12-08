@@ -16,7 +16,13 @@ let oyWorker = null;
 let oyCurrent = null;
 let oySeq = 0;
 const oyQueue = [];
-export let oyStats = { requests: 0, ok: 0, rateLimited: 0, discontinued: 0, lastStatus: null, restarts: 0 };
+export let oyStats = { requests: 0, ok: 0, rateLimited: 0, discontinued: 0, lastStatus: null, restarts: 0, cooldowns: 0 };
+// 429 liên tiếp qua nhiều session khác nhau = IP/session đang bị Akamai chặn diện rộng
+// → nghỉ toàn cục thay vì bắn tiếp (mỗi lần bắn chỉ tạo thêm 429).
+let oyConsec429 = 0;
+let oyCooldownUntil = 0;
+let oyCooldownTimer = null;
+const OY_COOLDOWN_MS = Number(process.env.OY_COOLDOWN_MS || 15 * 60 * 1000);
 
 function killWorker(reason) {
   const st = oyWorker;
@@ -77,6 +83,14 @@ function startOyWorker() {
 
 function pump() {
   if (oyCurrent || !oyQueue.length) return;
+  const wait = oyCooldownUntil - Date.now();
+  if (wait > 0) {
+    if (!oyCooldownTimer) {
+      oyCooldownTimer = setTimeout(() => { oyCooldownTimer = null; pump(); }, wait);
+      oyCooldownTimer.unref?.();
+    }
+    return;
+  }
   if (!oyWorker || oyWorker.dead) oyWorker = startOyWorker();
   // ưu tiên khách (prio 1) trước sweep (prio 0), FIFO trong cùng mức
   oyQueue.sort((a, b) => (b.prio - a.prio) || (a.seq - b.seq));
@@ -103,8 +117,17 @@ export function fetchOY(goodsNo, { priority = 0 } = {}) {
   }).then((r) => {
     oyStats.requests++;
     oyStats.lastStatus = r.status ?? null;
-    if (r.ok) oyStats.ok++;
-    if (r.status === 429 || r.error === 'rate_limited') oyStats.rateLimited++;
+    if (r.ok) { oyStats.ok++; oyConsec429 = 0; }
+    if (r.status === 429 || r.error === 'rate_limited') {
+      oyStats.rateLimited++;
+      oyConsec429++;
+      if (oyConsec429 >= 3) {
+        oyCooldownUntil = Date.now() + OY_COOLDOWN_MS;
+        oyStats.cooldowns++;
+        oyConsec429 = 0;
+        console.warn(`[oy] ${OY_COOLDOWN_MS / 60000} phút cooldown sau 3 lần 429 liên tiếp`);
+      }
+    }
     if (r.error === 'discontinued') oyStats.discontinued++;
     return { ...r, goodsNo };
   });
@@ -114,6 +137,7 @@ export function oyWorkerInfo() {
   return {
     alive: Boolean(oyWorker && !oyWorker.dead), pid: oyWorker?.child?.pid ?? null,
     gapMs: OY_GAP_MS, queue: oyQueue.length, busy: Boolean(oyCurrent), ...oyStats,
+    cooldownSec: Math.max(0, Math.round((oyCooldownUntil - Date.now()) / 1000)),
   };
 }
 

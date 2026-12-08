@@ -397,6 +397,20 @@ def run_sync():
                 time.sleep(4.0)
 
     # 4. Save to JSON files
+    # Chỉ giữ mỹ phẩm (loại băng vệ sinh, thực phẩm, đồ vệ sinh, máy...)
+    try:
+        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+        from oy_cosmetics_filter import filter_items
+        from curl_cffi import requests as _rq
+        _s = _rq.Session(impersonate="chrome124")
+        _s.get("https://www.oliveyoung.co.kr/store/main/main.do", timeout=15)
+        _kept, _dropped = filter_items(current_catalog, sess=_s, delay=1.1)
+        if _dropped:
+            print(f"⛔ Bỏ {len(_dropped)} sản phẩm không phải mỹ phẩm")
+        current_catalog = _kept
+    except Exception as _e:
+        print(f"⚠️ Không lọc được mỹ phẩm ({str(_e)[:80]}) — giữ nguyên catalog")
+
     with open(ALL_CATALOG_PATH, 'w', encoding='utf-8') as f:
         json.dump(current_catalog, f, ensure_ascii=False, indent=2)
     with open(PLAYWRIGHT_PATH, 'w', encoding='utf-8') as f:

@@ -437,6 +437,21 @@ Trả về DUY NHẤT một mảng JSON 15 phần tử:
         }
         final_ingest_payload.append(final_doc)
 
+    # Chỉ nạp mỹ phẩm: loại băng vệ sinh, thực phẩm, đồ vệ sinh, máy...
+    try:
+        import sys as _sys
+        _sys.path.insert(0, str(Path(__file__).resolve().parent))
+        from oy_cosmetics_filter import filter_items
+        from curl_cffi import requests as _rq
+        _s = _rq.Session(impersonate="chrome124")
+        _s.get("https://www.oliveyoung.co.kr/store/main/main.do", timeout=15)
+        _kept, _dropped = filter_items(final_ingest_payload, sess=_s, delay=1.1)
+        if _dropped:
+            print(f"⛔ Bỏ {len(_dropped)} sản phẩm không phải mỹ phẩm: {[x.get('goodsNo') for x in _dropped]}")
+        final_ingest_payload = _kept
+    except Exception as _e:
+        print(f"⚠️ Không lọc được mỹ phẩm ({str(_e)[:80]}) — giữ nguyên payload")
+
     out_file = "/tmp/new_top15_ingest_payload.json"
     Path(out_file).write_text(json.dumps(final_ingest_payload, ensure_ascii=False, indent=2), encoding="utf-8")
     print(f"\n✓ Đã tạo payload 15 sản phẩm mới sẵn sàng nạp: {out_file}")

@@ -108,7 +108,7 @@ if (h) {
   const dEff = Math.max(0, dReq - dDisc);
   const okRate = dEff ? dOk / dEff : 1;
 
-  if (d429 > 0) alerts.push(`올리브영 429: 이번 주기 +${d429}건`);
+  if (d429 >= 10) alerts.push(`올리브영 429: 이번 주기 +${d429}건`);
   if (dEff >= 20 && okRate < 0.95) alerts.push(`올리브영 성공률 ${Math.round(okRate * 100)}% (${dOk}/${dEff})`);
   if (!w.alive && (w.queue || 0) > 0) alerts.push(`올리브영 워커 중단, 대기 ${w.queue}개`);
   const cov = h.optionsCoverage || {};

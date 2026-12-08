@@ -4,6 +4,7 @@ import { getFirestore, writeBatch, doc } from 'firebase/firestore';
 import { getAuth, signInWithEmailAndPassword } from 'firebase/auth';
 import fs from 'fs';
 import dotenv from 'dotenv';
+import { filterCosmeticItems } from './lib/cosmetic-guard.mjs';
 
 dotenv.config({ path: '/Users/tan/tavy-korea/.env' });
 
@@ -33,7 +34,13 @@ async function syncToFirestore() {
     process.exit(1);
   }
 
-  const products = JSON.parse(fs.readFileSync(payloadPath, 'utf8'));
+  let products = JSON.parse(fs.readFileSync(payloadPath, 'utf8'));
+
+  // Chỉ nạp mỹ phẩm — loại băng vệ sinh, thực phẩm, đồ vệ sinh, máy...
+  const { kept, dropped } = await filterCosmeticItems(products);
+  if (dropped.length) console.log(`⛔ Bỏ ${dropped.length} sản phẩm không phải mỹ phẩm: ${dropped.join(', ')}`);
+  products = kept;
+
   console.log(`📤 Chuẩn bị ghi ${products.length} sản phẩm lên Firestore 'products'...`);
 
   const CHUNK_SIZE = 50;
