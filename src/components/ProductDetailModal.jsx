@@ -581,6 +581,7 @@ export default function ProductDetailModal({ product, krwRate, onClose, onOrderN
                   const optPriceWon = (opt.price_krw || opt.price) ? Number(opt.price_krw || opt.price) : Number(product.foreignPrice);
                   const optPriceVnd = Number(opt.price_vnd) || Math.round(optPriceWon * krwRate);
                   const optDiscount = opt.discount_percent ? `-${opt.discount_percent}%` : null;
+                  const optImg = opt.image_url || opt.imageUrl || defaultProductImage;
 
                   return (
                     <button
@@ -603,49 +604,26 @@ export default function ProductDetailModal({ product, krwRate, onClose, onOrderN
                         transition: 'all 0.15s ease'
                       }}
                     >
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '10px', minWidth: 0 }}>
-                        {opt.image_url ? (
-                          <img
-                            src={getHighResUrl(opt.image_url) || defaultProductImage}
-                            alt=""
-                            onError={(e) => {
-                              if (defaultProductImage && e.currentTarget.src !== defaultProductImage) {
-                                e.currentTarget.src = defaultProductImage;
-                              } else {
-                                e.currentTarget.style.display = 'none';
-                              }
-                            }}
-                            style={{
-                              width: '38px',
-                              height: '38px',
-                              borderRadius: '8px',
-                              objectFit: 'cover',
-                              flexShrink: 0,
-                              border: '1px solid #E5E7EB'
-                            }}
-                          />
-                        ) : null}
-                        <div style={{ minWidth: 0 }}>
-                          <div style={{
-                            fontSize: '0.82rem',
-                            fontWeight: isSelected ? 700 : 600,
-                            color: isSelected ? '#1D4ED8' : 'var(--text-dark, #1F2937)',
-                            whiteSpace: 'normal',
-                            lineHeight: 1.3
-                          }}>
-                            {opt.name_vi || opt.name_kr || `Phân loại #${idx + 1}`}
-                          </div>
-                          {opt.subtitle_vi ? (
-                            <div style={{
-                              fontSize: '0.72rem',
-                              color: isSelected ? '#2563EB' : '#6B7280',
-                              marginTop: '2px',
-                              fontWeight: isSelected ? 600 : 400
-                            }}>
-                              {opt.subtitle_vi}
-                            </div>
-                          ) : null}
+                      <div style={{ minWidth: 0, flex: 1 }}>
+                        <div style={{
+                          fontSize: '0.82rem',
+                          fontWeight: isSelected ? 700 : 600,
+                          color: isSelected ? '#1D4ED8' : 'var(--text-dark, #1F2937)',
+                          whiteSpace: 'normal',
+                          lineHeight: 1.3
+                        }}>
+                          {opt.name_vi || opt.name_kr || `Phân loại #${idx + 1}`}
                         </div>
+                        {opt.subtitle_vi ? (
+                          <div style={{
+                            fontSize: '0.72rem',
+                            color: isSelected ? '#2563EB' : '#6B7280',
+                            marginTop: '2px',
+                            fontWeight: isSelected ? 600 : 400
+                          }}>
+                            {opt.subtitle_vi}
+                          </div>
+                        ) : null}
                       </div>
                       <div style={{ textAlign: 'right', flexShrink: 0 }}>
                         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: '4px' }}>

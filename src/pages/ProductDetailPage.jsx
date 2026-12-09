@@ -806,7 +806,7 @@ export default function ProductDetailPage() {
                     const optWon = (lvOpt && Number(lvOpt.p) > 0 ? Number(lvOpt.p) : (liveOk && liveMatchedOptionIdx === oIdx ? Number(live.won) : 0)) || Number(opt.price_krw || opt.price || opt.sale_price || activeWonPrice) || 0;
                     const optVnd = Math.round(optWon * effectiveKrwRate);
                     const optDiscount = opt.discount_rate || (opt.discount_percent ? `${opt.discount_percent}%` : null);
-                    const optImg = opt.image_url ? getHighResUrl(opt.image_url) : null;
+                    const optImg = opt.image_url || opt.imageUrl || product.productImage;
 
                     return (
                       <button
@@ -839,50 +839,22 @@ export default function ProductDetailPage() {
                           width: '100%'
                         }}
                       >
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '10px', minWidth: 0, flex: 1 }}>
-                          {optImg ? (
-                            <img
-                              src={optImg}
-                              alt=""
-                              style={{
-                                width: '42px',
-                                height: '42px',
-                                borderRadius: '8px',
-                                objectFit: 'cover',
-                                flexShrink: 0,
-                                border: '1px solid var(--border-color, #E4E4E7)',
-                                backgroundColor: '#FFFFFF'
-                              }}
-                            />
-                          ) : (
-                            <div style={{
-                              width: '18px',
-                              height: '18px',
-                              borderRadius: '50%',
-                              border: isSelected ? '5px solid var(--text-dark, #000000)' : '2px solid #D1D5DB',
-                              backgroundColor: '#FFFFFF',
-                              flexShrink: 0
-                            }} />
-                          )}
-
-                          <div style={{ minWidth: 0, flex: 1 }}>
-                            <div style={{
-                              fontSize: '0.84rem',
-                              fontWeight: isSelected ? 700 : 600,
-                              color: 'var(--text-dark, #000000)',
-                              lineHeight: 1.35,
-                              whiteSpace: 'normal',
-                              wordBreak: 'break-word'
-                            }}>
-                              {displayName}
-                            </div>
-                            {opt.subtitle_vi && (
-                              <div style={{ fontSize: '0.72rem', color: 'var(--text-muted, #71717A)', marginTop: '2px' }}>
-                                {opt.subtitle_vi}
-                              </div>
-                            )}
-                            {/* Đã dịch toàn bộ nhãn phân loại sang tiếng Việt — ẩn dòng tiếng Hàn gốc cho sạch giao diện */}
+                        <div style={{ minWidth: 0, flex: 1 }}>
+                          <div style={{
+                            fontSize: '0.84rem',
+                            fontWeight: isSelected ? 700 : 600,
+                            color: 'var(--text-dark, #000000)',
+                            lineHeight: 1.35,
+                            whiteSpace: 'normal',
+                            wordBreak: 'break-word'
+                          }}>
+                            {displayName}
                           </div>
+                          {opt.subtitle_vi && (
+                            <div style={{ fontSize: '0.72rem', color: 'var(--text-muted, #71717A)', marginTop: '2px' }}>
+                              {opt.subtitle_vi}
+                            </div>
+                          )}
                         </div>
 
                         <div style={{ textAlign: 'right', flexShrink: 0 }}>
