@@ -182,6 +182,25 @@ export async function syncProductFromLive(key, data) {
     const patch = {};
     for (const [k, v] of Object.entries(base)) if (Number(p[k] || 0) !== Number(v)) patch[k] = v;
     if (JSON.stringify(p.options || []) !== JSON.stringify(options)) patch.options = options;
+
+    // Tự động đồng bộ ảnh đại diện từ live OY nếu có ảnh mới
+    if (data.imageUrl && typeof data.imageUrl === 'string') {
+      const liveImg = data.imageUrl.trim();
+      const currImg = String(p.productImage || '').trim();
+      if (liveImg && liveImg !== currImg) {
+        patch.productImage = liveImg;
+        // Cập nhật ảnh đầu tiên trong mảng images nếu có
+        if (Array.isArray(p.images) && p.images.length > 0) {
+          const newImages = [...p.images];
+          newImages[0] = liveImg;
+          patch.images = newImages;
+        } else {
+          patch.images = [liveImg];
+        }
+        console.log(`[catalog-sync] updated image for ${goodsNo}: ${liveImg}`);
+      }
+    }
+
     if (!Object.keys(patch).length) return false;
     patch.optionsSyncedAt = new Date().toISOString();
     await snap.ref.update(patch);

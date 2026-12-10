@@ -114,13 +114,15 @@ def parse(html):
     sale = re.search(r'text-product-discount-price[^>]*><span>([0-9,]+)</span>', html)
     orig = re.search(r'text-product-original-price[^>]*><span>([0-9,]+)</span>', html)
     title = re.search(r'<meta property="og:title" content="([^"]+)"', html)
+    image = re.search(r'<meta property="og:image" content="([^"]+)"', html)
     sale_price = int(sale.group(1).replace(",", "")) if sale else None
     origin_price = int(orig.group(1).replace(",", "")) if orig else None
     if origin_price and not sale_price:
         sale_price = origin_price
     sold_out = bool(re.search(r"(품절|일시품절|SOLD\s*OUT)", html[:120000])) and sale_price is None
     title_txt = title.group(1).replace(" | 올리브영", "").strip()[:80] if title else ""
-    return sale_price, origin_price, sold_out, title_txt
+    image_url = image.group(1).strip() if image else ""
+    return sale_price, origin_price, sold_out, title_txt, image_url
 
 
 def fetch(goods_no: str, session=None, warmup=True, retry_429=True) -> dict:
@@ -146,7 +148,7 @@ def fetch(goods_no: str, session=None, warmup=True, retry_429=True) -> dict:
         return {"ok": False, "status": r.status_code, "goodsNo": goods_no, "ms": int((time.time() - t0) * 1000)}
 
     save_cookies(s)
-    sale_price, origin_price, sold_out, title = parse(r.text)
+    sale_price, origin_price, sold_out, title, image_url = parse(r.text)
     if sale_price is None:
         discontinued = ("상품을 찾을 수 없어요" in r.text) or ("판매종료 또는 중지" in r.text)
         return {
@@ -171,6 +173,7 @@ def fetch(goods_no: str, session=None, warmup=True, retry_429=True) -> dict:
         "originPrice": origin_price,
         "soldOut": sold_out,
         "title": title,
+        "imageUrl": image_url,
         "options": opts,
         "ms": int((time.time() - t0) * 1000),
         "url": url,
