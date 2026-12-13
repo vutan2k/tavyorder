@@ -218,7 +218,7 @@ export default function KROrderHomePage() {
 
       {/* 1. Thanh thông báo hàng đầu */}
       <div className="top-announcement-bar">
-        MUA HÀNG HÀN QUỐC CHÍNH HÃNG 100% | <span>GIAO HÀNG TẬN NƠI TẠI VIỆT NAM (3-7 NGÀY)</span>
+        MUA HÀNG HÀN QUỐC CHÍNH HÃNG 100% | <span>GIAO HÀNG TẬN NƠI TẠI VIỆT NAM (10-20 NGÀY)</span>
       </div>
 
       {/* 2. Header & Navigation */}

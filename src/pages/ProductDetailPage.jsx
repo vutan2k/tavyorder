@@ -464,7 +464,7 @@ export default function ProductDetailPage() {
   const pageTitle = `${product.name} - Mua Hộ Olive Young Hàn Quốc | TAVY KOREA`;
   const pageDescription = product.description 
     ? `${product.description.slice(0, 155)}...` 
-    : `Đặt mua hộ ${product.name} chính hãng tại Olive Young Hàn Quốc. Tỷ giá minh bạch, giao tận nơi 3-5 ngày qua TAVY Korea.`;
+    : `Đặt mua hộ ${product.name} chính hãng tại Olive Young Hàn Quốc. Tỷ giá minh bạch, giao tận nơi 10-20 ngày qua TAVY Korea.`;
 
   return (
     <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column', backgroundColor: 'var(--bg-ivory, #FAF9F6)' }}>

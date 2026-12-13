@@ -197,15 +197,15 @@ export default function PolicyPage() {
               <div style={{ background: 'var(--bg-subtle-purple, #F9FAFB)', padding: '18px', borderRadius: '10px', border: '1px solid var(--border-color, #E5E7EB)' }}>
                 <h3 style={{ fontSize: '0.98rem', fontWeight: 700, color: 'var(--text-dark, #111827)', marginBottom: '4px' }}>3. Thời gian giao hàng (Hàn Quốc ✈️ Việt Nam)</h3>
                 <p style={{ margin: 0, color: 'var(--text-muted)' }}>
-                  - <strong>100% Vận chuyển đường bay chuyên tuyến (Incheon ✈️ Hà Nội / TP.HCM):</strong> Thời gian từ <strong>3 - 7 ngày làm việc</strong> kể từ khi xuất kho Seoul.<br />
+                  - <strong>100% Vận chuyển đường bay chuyên tuyến (Incheon ✈️ Hà Nội / TP.HCM):</strong> Thời gian từ <strong>10 - 20 ngày làm việc</strong> kể từ khi xuất kho Seoul.<br />
                   - <strong>Bảo toàn chất lượng:</strong> TAVY Korea chỉ vận chuyển đường bay nhanh để bảo quản tối ưu chất lượng mỹ phẩm và thực phẩm chức năng, tuyệt đối không đi đường biển nóng ẩm.
                 </p>
               </div>
 
               <div style={{ background: 'var(--bg-subtle-purple, #F9FAFB)', padding: '18px', borderRadius: '10px', border: '1px solid var(--border-color, #E5E7EB)' }}>
-                <h3 style={{ fontSize: '0.98rem', fontWeight: 700, color: 'var(--text-dark, #111827)', marginBottom: '4px' }}>4. Quy định đơn hàng tối thiểu</h3>
+                <h3 style={{ fontSize: '0.98rem', fontWeight: 700, color: 'var(--text-dark, #111827)', marginBottom: '4px' }}>4. Quy định giá trị đơn hàng</h3>
                 <p style={{ margin: 0, color: 'var(--text-muted)' }}>
-                  - <strong>Đơn hàng tối thiểu: 1.000.000 VNĐ</strong> để tối ưu chi phí gom chuyến bay quốc tế từ Hàn Quốc và bảo đảm tiêu chuẩn đóng thùng chống sốc 3 lớp an toàn.
+                  - <strong>Chấp nhận mọi đơn hàng:</strong> Không giới hạn giá trị tối thiểu, sẵn sàng nhận order từ 1 sản phẩm lẻ.
                 </p>
               </div>
 

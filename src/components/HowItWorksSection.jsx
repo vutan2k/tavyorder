@@ -46,7 +46,7 @@ export const ORDER_WORKFLOW_STEPS = [
   {
     step: 6,
     title: 'Gửi Hàng Bay Về Việt Nam',
-    desc: 'Hàng được vận chuyển bằng đường bay chuyên tuyến Incheon ✈️ Hà Nội / TP.HCM trong 3-7 ngày làm việc.',
+    desc: 'Hàng được vận chuyển bằng đường bay chuyên tuyến Incheon ✈️ Hà Nội / TP.HCM trong 10-20 ngày làm việc.',
     icon: Plane
   },
   {

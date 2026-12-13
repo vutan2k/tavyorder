@@ -80,7 +80,7 @@ export const CHATBOT_REPLIES = {
 3. Admin duyệt đơn & lên lịch mua tại Hàn.
 4. Mua hàng trực tiếp tại Store Hàn (Có Video POV quầy).
 5. Đóng kiện tại kho Seoul (Bọc 3 lớp chống sốc).
-6. Bay Air Incheon ✈️ VN trong 3-7 ngày làm việc (Có mã AWB).
+6. Bay Air Incheon ✈️ VN trong 10-20 ngày làm việc (Có mã AWB).
 7. Thông quan hải quan và chuyển về kho nội địa.
 8. Giao hàng tận tay khách hàng & hoàn tất.`,
     suggestedActions: ['lookup_order', 'faq_refund', 'open_facebook']
@@ -90,7 +90,7 @@ export const CHATBOT_REPLIES = {
     title: '💵 Cách tính giá về tay & Tỷ giá Won:',
     text: `• Công thức: Giá về tay = (Giá Won x Tỷ giá KRW) + Phí dịch vụ (nếu có) + Cước vận chuyển.
 • Tỷ giá tham khảo: 19.0 - 20.0 VNĐ / Won (cập nhật realtime theo biến động thị trường).
-• Cước bay Air Hàn - Việt: Siêu tốc 3-7 ngày làm việc.`,
+• Cước bay Air Hàn - Việt: An toàn trong 10-20 ngày làm việc.`,
     suggestedActions: ['consult_product', 'faq_payment', 'open_facebook']
   },
 

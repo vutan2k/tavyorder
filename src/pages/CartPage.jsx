@@ -172,10 +172,6 @@ export default function CartPage() {
     return sum + ((Number(verified.foreignPrice ?? verified.priceKrw ?? verified.priceWon ?? verified.price) || 0) * (Number(item.qty) || 1));
   }, 0);
   const subTotalVnd = cart.reduce((sum, item) => sum + (getItemUnitVnd(item) * (Number(item.qty) || 1)), 0);
-  const MIN_ORDER_AMOUNT_VND = 1000000; // Đơn hàng tối thiểu 1.000.000 VNĐ
-  const isMinOrderMet = subTotalVnd >= MIN_ORDER_AMOUNT_VND;
-  const shortfallVnd = Math.max(0, MIN_ORDER_AMOUNT_VND - subTotalVnd);
-  const progressPercent = Math.min(100, Math.max(0, Math.round((subTotalVnd / MIN_ORDER_AMOUNT_VND) * 100)));
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -203,12 +199,6 @@ export default function CartPage() {
     const blocked = cart.filter((it) => resolveCatalogItem(it).unavailable);
     if (blocked.length) {
       setErrorMsg(`Có ${blocked.length} sản phẩm đã ngừng bán hoặc không còn giá kiểm chứng. Vui lòng xoá khỏi giỏ trước khi đặt.`);
-      return;
-    }
-
-    // 1. Kiểm tra đơn hàng tối thiểu
-    if (!isMinOrderMet) {
-      setErrorMsg(`Đơn hàng hiện tại là ${formatVnd(subTotalVnd)}, chưa đạt mức tối thiểu 1.000.000 VNĐ. Vui lòng chọn thêm ${formatVnd(shortfallVnd)} để tiến hành thanh toán.`);
       return;
     }
 
@@ -443,6 +433,7 @@ export default function CartPage() {
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '5px', color: 'var(--text-muted)' }}>
                   <div>• <strong>Giá tại Hàn (Won ₩):</strong> Giá gốc niêm yết tại Store Olive Young / Hàn Quốc.</div>
                   <div>• <strong>Giá VNĐ về tay:</strong> Đã bao gồm tiền hàng gốc, tỷ giá và phí dịch vụ trọn gói (toàn bộ tiền vận chuyển 2 đầu đã nằm tất cả trong phí dịch vụ, quý khách chỉ thanh toán 1 lần duy nhất).</div>
+                  <div>• <strong>Thời gian giao hàng:</strong> 10 - 20 ngày làm việc (gom chuyến bay quốc tế định kỳ từ Hàn Quốc).</div>
                 </div>
               </div>
             </div>
@@ -450,67 +441,6 @@ export default function CartPage() {
             {/* Cột phải: Form Đặt Hàng */}
             <div style={{ backgroundColor: 'var(--bg-white, #FFF)', border: '1px solid var(--border-color)', padding: '30px 24px', borderRadius: '16px', boxShadow: 'var(--shadow-md)', position: 'sticky', top: '24px' }}>
               <h3 style={{ fontSize: '1.2rem', fontWeight: 700, marginBottom: '20px', borderBottom: '2px solid var(--border-color, #f0f0f0)', paddingBottom: '12px', color: 'var(--text-dark)' }}>Thông tin người nhận</h3>
-              
-              {/* Card Thông Báo Đơn Tối Thiểu 1.000.000 VNĐ */}
-              {!isMinOrderMet ? (
-                <div style={{
-                  backgroundColor: 'var(--bg-subtle-purple, #FFFBEB)',
-                  border: '1.5px solid var(--gold-primary, #FCD34D)',
-                  borderRadius: '14px',
-                  padding: '16px',
-                  marginBottom: '20px',
-                  boxShadow: 'var(--shadow-sm)'
-                }}>
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '8px' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '6px', color: 'var(--gold-primary, #B45309)', fontWeight: 800, fontSize: '0.9rem' }}>
-                      <span>⚠️ Đơn hàng tối thiểu: <strong>1.000.000 VNĐ</strong></span>
-                    </div>
-                    <span style={{ fontSize: '0.8rem', fontWeight: 800, color: 'var(--gold-primary, #D97706)' }}>{progressPercent}%</span>
-                  </div>
-                  {/* Thanh tiến trình */}
-                  <div style={{ width: '100%', height: '7px', backgroundColor: 'var(--bg-ivory, #FDE68A)', borderRadius: '4px', overflow: 'hidden', marginBottom: '10px' }}>
-                    <div style={{ width: `${progressPercent}%`, height: '100%', backgroundColor: 'var(--gold-primary, #F59E0B)', transition: 'width 0.3s ease' }} />
-                  </div>
-                  <p style={{ fontSize: '0.84rem', color: 'var(--text-dark, #92400E)', margin: '0 0 12px 0', lineHeight: 1.45 }}>
-                    Bạn cần chọn thêm <strong>{formatVnd(shortfallVnd)}</strong> để đạt mức tối thiểu 1.000.000đ.
-                  </p>
-                  <Link
-                    to="/#products"
-                    style={{
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      padding: '7px 14px',
-                      borderRadius: '8px',
-                      backgroundColor: 'var(--purple-light, #FEF3C7)',
-                      color: 'var(--purple-dark, #B45309)',
-                      border: '1px solid var(--border-color, #FCD34D)',
-                      fontSize: '0.82rem',
-                      fontWeight: 700,
-                      textDecoration: 'none'
-                    }}
-                  >
-                    + Chọn thêm sản phẩm
-                  </Link>
-                </div>
-              ) : (
-                <div style={{
-                  backgroundColor: 'var(--bg-subtle-purple, #F0FDF4)',
-                  border: '1.5px solid var(--border-color, #86EFAC)',
-                  borderRadius: '12px',
-                  padding: '10px 14px',
-                  marginBottom: '18px',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '8px',
-                  color: '#22C55E',
-                  fontSize: '0.84rem',
-                  fontWeight: 600
-                }}>
-                  <CheckCircle size={16} color="#22C55E" style={{ flexShrink: 0 }} />
-                  <span>Đã đạt điều kiện đơn hàng tối thiểu (trên 1.000.000 VNĐ)!</span>
-                </div>
-              )}
 
               <form onSubmit={handleSubmit}>
                 {/* Invisible Honeypot Trap: Bẫy bot tự động điền form, người thật không thấy và không thể focus */}
@@ -620,8 +550,7 @@ export default function CartPage() {
                     fontSize: '1.05rem',
                     fontWeight: 800,
                     borderRadius: '14px',
-                    boxShadow: isMinOrderMet ? '0 4px 16px rgba(0, 0, 0, 0.15)' : '0 4px 12px rgba(217, 119, 6, 0.2)',
-                    background: isMinOrderMet ? undefined : 'linear-gradient(135deg, #D97706 0%, #B45309 100%)',
+                    boxShadow: '0 4px 16px rgba(0, 0, 0, 0.15)',
                     opacity: isSubmitting ? 0.6 : 1,
                     cursor: isSubmitting ? 'not-allowed' : 'pointer',
                     display: 'flex',
@@ -635,8 +564,6 @@ export default function CartPage() {
                       <Loader2 className="lucide-spin" size={20} />
                       {isVerifying ? 'ĐANG XÁC NHẬN GIÁ...' : 'Đang xử lý...'}
                     </>
-                  ) : !isMinOrderMet ? (
-                    `Cần thêm ${formatVnd(shortfallVnd)} để Đặt Hàng`
                   ) : (
                     'Xác Nhận Đặt Hàng & Thanh Toán'
                   )}
