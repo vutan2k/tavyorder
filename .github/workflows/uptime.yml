@@ -61,7 +61,7 @@ jobs:
 
           if [ ${#FAILS[@]} -eq 0 ]; then
             echo "OK"
-            for n in $(gh issue list -R "$REPO" --label uptime --state open --json number --jq '.[].number'); do
+            for n in $(gh issue list -R "$REPO" --state open --search 'in:title "TavyOrder có sự cố"' --json number --jq '.[].number'); do
               gh issue close "$n" -R "$REPO" -c "Đã phục hồi lúc $(date -u '+%Y-%m-%d %H:%M UTC')."
             done
             exit 0
@@ -69,13 +69,12 @@ jobs:
 
           BODY=$(printf '%s\n' "${FAILS[@]}")
           echo "$BODY"
-          existing=$(gh issue list -R "$REPO" --label uptime --state open --json number --jq '.[0].number // empty')
+          existing=$(gh issue list -R "$REPO" --state open --search 'in:title "TavyOrder có sự cố"' --json number --jq '.[0].number // empty')
           if [ -n "$existing" ]; then
             echo "Issue #$existing đang mở, không tạo trùng."
           else
             gh issue create -R "$REPO" \
               --title "🔴 TavyOrder có sự cố: ${FAILS[0]}" \
-              --label uptime \
               --assignee vutan2k \
               --body "$(printf '**Thời điểm:** %s\n\n```\n%s\n```\n\nKiểm tra: trang chủ, trang sản phẩm, price-api (tunnel + độ mới của giá + OY worker).\nWorkflow tự đóng issue này khi mọi thứ trở lại bình thường.' "$(date -u '+%Y-%m-%d %H:%M UTC')" "$BODY")"
           fi
