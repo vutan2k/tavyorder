@@ -100,7 +100,13 @@ if [ "$CACHE_AGE" != "-1" ] && [ "$CACHE_AGE" -gt 1500 ]; then
   PROBLEMS="${PROBLEMS}• cache giá cũ ${CACHE_AGE}s (>25 phút)\n"
 fi
 
-echo "$TS local=${LOCAL:0:40} public=${PUBLIC:0:40} cacheAge=$CACHE_AGE actions=${ACTIONS:0:60}" >> "$LOG"
+# 5. web công khai (Vercel) phải trả 200
+SITE_CODE=$(curl -s -o /dev/null -w '%{http_code}' -m 20 https://tavyorder.vercel.app/ || echo 000)
+if [ "$SITE_CODE" != "200" ]; then
+  PROBLEMS="${PROBLEMS}• web công khai HTTP ${SITE_CODE}\n"
+fi
+
+echo "$TS local=${LOCAL:0:40} public=${PUBLIC:0:40} site=$SITE_CODE cacheAge=$CACHE_AGE actions=${ACTIONS:0:60}" >> "$LOG"
 
 if [ -n "$PROBLEMS" ] || [ -n "$ACTIONS" ]; then
   LAST=$(cat "$STATE" 2>/dev/null || echo 0)
@@ -114,7 +120,7 @@ else
   rm -f "$STATE"
 fi
 
-# 5. Sweep tồn kho OY luân phiên mỗi 15 phút (dùng chung launchd monitor)
+# 6. Sweep tồn kho OY luân phiên mỗi 15 phút (dùng chung launchd monitor)
 OY_LAST=/tmp/tavy-oystock-last
 OY_NOW=$(date +%s)
 OY_PREV=$(cat "$OY_LAST" 2>/dev/null || echo 0)
