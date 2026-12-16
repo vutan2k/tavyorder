@@ -1,4 +1,4 @@
-import React, { useContext, useState, useEffect } from 'react';
+import React, { useContext, useState, useEffect, useRef } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { AppContext } from '../context/AppContext';
 import { Helmet } from 'react-helmet-async';
@@ -12,6 +12,7 @@ import verifyCart from '../services/priceVerify';
 import { postAlert, getLivePrice } from '../services/livePrice';
 import {
   isHoneypotTriggered,
+  isSubmittedTooFast,
   checkOrderRateLimit,
   recordOrderCreationTimestamp,
   sanitizeText,
@@ -23,6 +24,7 @@ export default function CartPage() {
   const { cart, products, removeFromCart, updateCartQty, clearCart, currentUser, createOrder, rates, orders } = useContext(AppContext);
   const navigate = useNavigate();
   const showToast = useToast();
+  const formOpenedAt = useRef(Date.now());
 
   // Đơn hàng chờ cọc active của người dùng hiện tại
   const activePendingOrder = orders?.find(o => {
@@ -180,6 +182,17 @@ export default function CartPage() {
     // 0. Bẫy Honeypot vô hình: Nếu trường ẩn bị điền giá trị -> Khẳng định là bot
     if (isHoneypotTriggered(honeypot)) {
       console.warn('⚠️ Phát hiện bot order qua Honeypot Trap, từ chối tạo đơn âm thầm.');
+      setIsSubmitting(true);
+      setTimeout(() => {
+        setIsSubmitting(false);
+        setErrorMsg('Yêu cầu không hợp lệ. Vui lòng tải lại trang và thử lại.');
+      }, 600);
+      return;
+    }
+
+    // 0.05. Bẫy thời gian: submit quá nhanh so với lúc mở form -> bot
+    if (isSubmittedTooFast(formOpenedAt.current)) {
+      console.warn('⚠️ Phát hiện bot order qua Time Trap, từ chối tạo đơn âm thầm.');
       setIsSubmitting(true);
       setTimeout(() => {
         setIsSubmitting(false);

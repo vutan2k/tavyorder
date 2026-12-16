@@ -114,6 +114,22 @@ export function isHoneypotTriggered(honeypotVal) {
   return String(honeypotVal).trim().length > 0;
 }
 
+// Time trap: người thật cần tối thiểu 1,5 giây để điền tên/SĐT/địa chỉ.
+export const MIN_FORM_FILL_MS = 1500;
+
+/**
+ * True nếu form được submit quá nhanh so với lúc mở trang (dấu hiệu bot).
+ * @param {number} openedAt timestamp lúc form mount
+ * @param {number} now timestamp lúc submit
+ * @param {number} minMs ngưỡng tối thiểu
+ * @returns {boolean}
+ */
+export function isSubmittedTooFast(openedAt, now = Date.now(), minMs = MIN_FORM_FILL_MS) {
+  const t = Number(openedAt);
+  if (!Number.isFinite(t) || t <= 0) return false;
+  return (Number(now) - t) < minMs;
+}
+
 // Client Order Rate Limiting Configuration
 const RATE_LIMIT_STORAGE_KEY = 'tavy_order_timestamps';
 const MAX_ORDERS_PER_WINDOW = 3;
