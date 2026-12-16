@@ -1,0 +1,82 @@
+name: uptime
+
+# Giám sát ngoài máy: chạy trên hạ tầng GitHub, không phụ thuộc Mac hay Vercel.
+# Repo public nên số phút Actions không tính quota.
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/uptime.yml'
+  schedule:
+    - cron: '*/10 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: uptime
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Kiểm tra site + price-api
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -uo pipefail
+          BASE="https://tavyorder.vercel.app"
+          FAILS=()
+
+          home_code=$(curl -sS -o /tmp/home.html -w '%{http_code}' -m 20 "$BASE/" || echo 000)
+          if [ "$home_code" != "200" ]; then
+            FAILS+=("Trang chủ HTTP $home_code")
+          elif ! grep -q "TAVY KOREA" /tmp/home.html; then
+            FAILS+=("Trang chủ 200 nhưng thiếu tiêu đề TAVY KOREA")
+          fi
+
+          prod_code=$(curl -sS -o /tmp/prod.html -w '%{http_code}' -m 25 "$BASE/san-pham/kem-duong-am-cetaphil-453g-tang-kem-spatula-buzz-a000000002972" || echo 000)
+          if [ "$prod_code" != "200" ]; then
+            FAILS+=("Trang sản phẩm HTTP $prod_code")
+          fi
+
+          health_code=$(curl -sS -o /tmp/health.json -w '%{http_code}' -m 30 "$BASE/api/price/health" || echo 000)
+          if [ "$health_code" != "200" ]; then
+            FAILS+=("price-api HTTP $health_code (tunnel/Mac có thể đã chết)")
+          else
+            ok=$(jq -r '.ok // false' /tmp/health.json)
+            age=$(jq -r '.newestCacheAgeSec // 999999' /tmp/health.json)
+            worker=$(jq -r '.oyWorker.alive // false' /tmp/health.json)
+            cov=$(jq -r '.optionsCoverage.pct // 0' /tmp/health.json)
+            [ "$ok" = "true" ] || FAILS+=("price-api báo ok=false")
+            [ "$worker" = "true" ] || FAILS+=("OY worker không chạy")
+            if [ "$age" -gt 1800 ]; then FAILS+=("Giá mới nhất đã cũ ${age}s (>30 phút)"); fi
+            if [ "$cov" -lt 90 ]; then FAILS+=("Độ phủ phân loại tụt còn ${cov}%"); fi
+          fi
+
+          if [ ${#FAILS[@]} -eq 0 ]; then
+            echo "OK"
+            for n in $(gh issue list -R "$REPO" --label uptime --state open --json number --jq '.[].number'); do
+              gh issue close "$n" -R "$REPO" -c "Đã phục hồi lúc $(date -u '+%Y-%m-%d %H:%M UTC')."
+            done
+            exit 0
+          fi
+
+          BODY=$(printf '%s\n' "${FAILS[@]}")
+          echo "$BODY"
+          existing=$(gh issue list -R "$REPO" --label uptime --state open --json number --jq '.[0].number // empty')
+          if [ -n "$existing" ]; then
+            echo "Issue #$existing đang mở, không tạo trùng."
+          else
+            gh issue create -R "$REPO" \
+              --title "🔴 TavyOrder có sự cố: ${FAILS[0]}" \
+              --label uptime \
+              --assignee vutan2k \
+              --body "$(printf '**Thời điểm:** %s\n\n```\n%s\n```\n\nKiểm tra: trang chủ, trang sản phẩm, price-api (tunnel + độ mới của giá + OY worker).\nWorkflow tự đóng issue này khi mọi thứ trở lại bình thường.' "$(date -u '+%Y-%m-%d %H:%M UTC')" "$BODY")"
+          fi
+          exit 1

@@ -23,7 +23,8 @@ const admin = require('firebase-admin');
 
 const KEY = process.env.TAVY_SA_KEY || '/Users/tan/.tavy_secrets/tavyorder-b468df3c9f69.json';
 const PROJECT = 'tavyorder';
-const ROOT = '/Users/tan/tavy-korea-backups/firestore';
+const ROOT = process.env.TAVY_BACKUP_ROOT || '/Users/tan/tavy-korea-backups/firestore';
+const repoEarly = '/Users/tan/tavy-korea';
 const argOut = process.argv.find((a) => a.startsWith('--out='));
 const stamp = new Date().toISOString().replace(/[-:T]/g, '').slice(0, 12);
 const OUT = argOut ? argOut.split('=')[1] : path.join(ROOT, stamp);
@@ -34,6 +35,14 @@ const db = admin.firestore();
 fs.mkdirSync(path.join(OUT, 'rules'), { recursive: true });
 
 const manifest = { project: PROJECT, createdAt: new Date().toISOString(), collections: {}, authUsers: 0, totalDocs: 0 };
+
+// Mốc so sánh: manifest của bản backup gần nhất trước đó
+let prevTotal = 0;
+try {
+  const prevDirs = fs.readdirSync(ROOT).filter((f) => /^\d{12}$/.test(f)).sort();
+  const prev = prevDirs[prevDirs.length - 1];
+  if (prev) prevTotal = JSON.parse(fs.readFileSync(path.join(ROOT, prev, '_manifest.json'), 'utf8')).totalDocs || 0;
+} catch { /* bản đầu tiên thì bỏ qua */ }
 
 const cols = await db.listCollections();
 for (const col of cols) {
@@ -78,6 +87,25 @@ await new Promise((r) => aws.end(r));
 manifest.authUsers = authCount;
 console.log(`  auth users: ${authCount}`);
 
+// Chốt an toàn: DB tụt >20% so với bản trước thì coi là bất thường (sync lỗi / xoá nhầm)
+const suspicious = prevTotal > 0 && manifest.totalDocs < prevTotal * 0.8;
+if (suspicious) {
+  console.log(`  CẢNH BÁO: số doc tụt bất thường ${prevTotal} -> ${manifest.totalDocs}. Giữ nguyên bản cũ, không prune.`);
+  try {
+    const envText = fs.readFileSync(path.join(repoEarly, '.env'), 'utf8');
+    const pick = (k) => (envText.match(new RegExp('^' + k + '=(.*)$', 'm')) || [])[1]?.trim();
+    const token = pick('TELEGRAM_BOT_TOKEN');
+    const chat = pick('TELEGRAM_CHAT_ID');
+    if (token && chat && process.env.TAVY_BACKUP_NO_ALERT !== '1') {
+      await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ chat_id: chat, text: `⚠️ Backup Firestore bất thường: ${prevTotal} -> ${manifest.totalDocs} docs. Bản cũ được giữ nguyên.` }),
+      });
+    }
+  } catch { /* không chặn backup vì lỗi cảnh báo */ }
+}
+
 // Rules / indexes / firebase config
 const repo = '/Users/tan/tavy-korea';
 for (const f of ['firestore.rules', 'firestore.indexes.json', 'storage.rules', '.firebaserc', 'firebase.json']) {
@@ -93,17 +121,43 @@ execFileSync('tar', ['-czf', tgz, '-C', path.dirname(OUT), path.basename(OUT)]);
 const size = (fs.statSync(tgz).size / 1024).toFixed(0);
 console.log(`DONE ${manifest.totalDocs} docs / ${manifest.authUsers} users -> ${tgz} (${size} KB)`);
 
+// Đẩy bản nén lên Firebase Storage (offsite, cùng project) — không phụ thuộc rclone/PATH
+try {
+  if (process.env.TAVY_BACKUP_DRY === '1') throw new Error('dry-run');
+  const bucket = admin.storage().bucket('tavyorder.firebasestorage.app');
+  const dest = `backups/firestore/${path.basename(tgz)}`;
+  await bucket.upload(tgz, { destination: dest, resumable: false, metadata: { contentType: 'application/gzip' } });
+  const [files] = await bucket.getFiles({ prefix: 'backups/firestore/' });
+  let pruned = 0;
+  for (const f of files) {
+    const [md] = await f.getMetadata();
+    if (!suspicious && Date.now() - new Date(md.updated).getTime() > 30 * 864e5) { await f.delete(); pruned++; }
+  }
+  console.log(`  đã đẩy lên Storage: ${dest} (xoá ${pruned} bản >30 ngày)`);
+} catch (e) {
+  console.log('  CẢNH BÁO: không đẩy được lên Storage:', String(e.message).slice(0, 160));
+}
+
 // Đẩy bản nén lên Google Drive (offsite) — lỗi mạng không làm hỏng backup local
 try {
-  execFileSync('rclone', ['copy', tgz, 'gdrive:tavy-backups/firestore/', '--no-traverse'], { stdio: 'pipe', timeout: 300000 });
-  execFileSync('rclone', ['delete', 'gdrive:tavy-backups/firestore/', '--min-age', '30d'], { stdio: 'pipe', timeout: 120000 });
+  if (process.env.TAVY_BACKUP_DRY === '1') throw new Error('dry-run');
+  const rclone = ['/Users/tan/.local/bin/rclone', '/usr/local/bin/rclone', '/opt/homebrew/bin/rclone'].find((p) => fs.existsSync(p)) || 'rclone';
+  execFileSync(rclone, ['copy', tgz, 'gdrive:tavy-backups/firestore/', '--no-traverse'], { stdio: 'pipe', timeout: 300000 });
+  if (!suspicious) execFileSync(rclone, ['delete', 'gdrive:tavy-backups/firestore/', '--min-age', '30d'], { stdio: 'pipe', timeout: 120000 });
   console.log('  đã đẩy lên gdrive:tavy-backups/firestore/');
 } catch (e) {
   console.log('  CẢNH BÁO: không đẩy được lên Drive:', String(e.message).slice(0, 120));
 }
 
-// Giữ 14 bản gần nhất
-const all = fs.readdirSync(ROOT).filter((f) => f.endsWith('.tar.gz')).sort();
-for (const old of all.slice(0, Math.max(0, all.length - 14))) fs.unlinkSync(path.join(ROOT, old));
-console.log(`  giữ lại ${Math.min(all.length, 14)} bản backup`);
+// Giữ 14 bản gần nhất: xoá cả .tar.gz lẫn thư mục giải nén cùng timestamp
+const KEEP = 14;
+const snaps = fs.readdirSync(ROOT).filter((f) => /^\d{12}(\.tar\.gz)?$/.test(f)).map((f) => f.replace(/\.tar\.gz$/, ''));
+const uniq = [...new Set(snaps)].sort();
+const drop = suspicious ? [] : uniq.slice(0, Math.max(0, uniq.length - KEEP));
+for (const old of drop) {
+  for (const p of [path.join(ROOT, old), path.join(ROOT, `${old}.tar.gz`)]) {
+    if (fs.existsSync(p)) fs.rmSync(p, { recursive: true, force: true });
+  }
+}
+console.log(`  giữ lại ${Math.min(uniq.length, KEEP)} bản backup`);
 process.exit(0);
