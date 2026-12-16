@@ -1,4 +1,4 @@
-import SITE_URL from '../utils/siteUrl';
+import SITE_URL from '../utils/siteUrl.js';
 /**
  * TAVY KOREA — Telegram Bot Notification & Daily 8:00 PM Report Service
  *
