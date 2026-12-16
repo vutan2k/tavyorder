@@ -1,4 +1,5 @@
 import React from 'react';
+import { reportError } from '../services/clientErrorReporter';
 
 export default class ErrorBoundary extends React.Component {
   constructor(props) {
@@ -12,6 +13,7 @@ export default class ErrorBoundary extends React.Component {
 
   componentDidCatch(error, errorInfo) {
     console.error('ErrorBoundary caught:', error, errorInfo);
+    reportError(error, `boundary:${window.location.pathname}`);
   }
 
   render() {
@@ -39,7 +41,7 @@ export default class ErrorBoundary extends React.Component {
               Trang web gặp sự cố không mong muốn. Vui lòng thử tải lại trang hoặc làm mới dữ liệu.
             </p>
 
-            {this.state.error && (
+            {this.state.error && !import.meta.env.PROD && (
               <div style={{
                 margin: '0 auto 24px auto',
                 padding: '12px 16px',
