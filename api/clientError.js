@@ -39,8 +39,10 @@ async function alertTelegram(text) {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ chat_id: chat, text, parse_mode: 'HTML', disable_web_page_preview: true }),
-  }).catch(() => null);
-  return Boolean(r && r.ok);
+  }).catch((e) => ({ ok: false, status: 0, err: e.message }));
+  if (!r.ok) console.error('[clientError] telegram_failed', r.status, (r.err || 'bad_response'));
+  else console.log('[clientError] telegram_sent');
+  return Boolean(r.ok);
 }
 
 export default async function handler(req, res) {
