@@ -130,9 +130,9 @@ export const VERIFIED_OLIVEYOUNG_PRICES = {
     nameKr: '[단독기획/모공탄력] 셀리맥스 더 비타 A 레티날 샷 타이트닝 부스터 15ml 기획(+3ml)',
     brand: 'Celimax',
     category: 'cosmetics',
-    foreignPrice: 20900,
+    foreignPrice: 21800,
     originalPrice: 30000,
-    discountPercent: 30
+    discountPercent: 27
   },
   'A000000253122': {
     goodsNo: 'A000000253122',

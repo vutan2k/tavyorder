@@ -359,7 +359,13 @@ export function analyzeProductPriceVolatility(products = [], options = {}) {
       const oldW = Number(latestHist?.oldForeignPrice || prod.priceChangeAlert.oldForeignPrice) || webWon;
       const newW = Number(prod.priceChangeAlert.pendingNewWon || latestHist?.newForeignPrice) || webWon;
 
-      if (oldW > 0 && newW > 0 && oldW !== newW) {
+      // Alert chỉ có giá trị khi giá mới CHƯA được áp dụng và còn mới (≤7 ngày).
+      // Thiếu pendingNewWon thì newW rơi về webWon -> coi như đã áp dụng, bỏ qua.
+      const alertTs = prod.priceChangeAlert.lastChecked ? new Date(prod.priceChangeAlert.lastChecked).getTime() : NaN;
+      const alertAgeDays = Number.isFinite(alertTs) ? (Date.now() - alertTs) / 864e5 : Infinity;
+      const alreadyApplied = newW === webWon;
+
+      if (!alreadyApplied && alertAgeDays <= 7 && oldW > 0 && newW > 0 && oldW !== newW) {
         const diffW = newW - oldW;
         const oldV = calculateVndPrice(oldW, krwRate, serviceFee);
         const newV = calculateVndPrice(newW, krwRate, serviceFee);
