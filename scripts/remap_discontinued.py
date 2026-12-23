@@ -2,8 +2,10 @@
 """Tự động đổi link khi Olive Young xoay goodsNo (listing cũ 판매종료).
 
 Luồng: quét product published không còn giá ok -> tìm listing mới trên OY
-(DuckDuckGo site:) -> verify bằng API JSON của OY -> khớp thì relink, không thì
-đưa vào hàng đợi báo Telegram.
+(DuckDuckGo site:) -> verify bằng API JSON của OY -> khớp thì relink.
+Không khớp (OY 판매종료, không có hàng thay thế) thì TỰ NGỪNG BÁN
+(status=out_of_stock, isSellable=false, isDiscontinued=true) và chỉ báo
+Telegram 1 lần cho mỗi SKU — không chờ người duyệt.
 
 Mặc định dry-run. --apply mới ghi Firestore.
 """
@@ -361,18 +363,40 @@ def main():
                            "candidates": [{"goodsNo": c["goodsNo"], "title": c["title"][:80],
                                            "price": c["price"], "score": c["score"],
                                            "why": c["why"]} for c in cands[:3]]})
-            print(f"QUEUE {p['_id']} {p.get('goodsNo')} cands={len(cands)} top={top['score'] if top else 0}")
+            print(f"PAUSE {p['_id']} {p.get('goodsNo')} cands={len(cands)} top={top['score'] if top else 0}")
+            if args.apply:
+                # OY đã 판매종료 và không có listing thay thế đủ tin cậy -> tự ngừng bán,
+                # giữ trang để khách thấy "hết hàng" thay vì link chết.
+                patch_doc(tok, p["_id"], {
+                    "status": "out_of_stock", "isSoldOut": True, "isSellable": False,
+                    "isDiscontinued": True,
+                    "sellableReason": "oy_discontinued_no_replacement",
+                    "sellPausedAt": now,
+                    "remapHistory": (p.get("remapHistory") or []) + [{
+                        "from": p.get("goodsNo"), "to": None, "at": now,
+                        "action": "paused", "reason": "oy_discontinued_no_replacement",
+                    }],
+                })
 
     if args.apply:
+        try:
+            prev_ids = {q.get("id") for q in json.load(open(QUEUE, encoding="utf-8"))}
+        except Exception:
+            prev_ids = set()
         json.dump(queued, open(QUEUE, "w"), ensure_ascii=False, indent=1)
         with open(LOG, "a", encoding="utf-8") as fh:
-            fh.write(json.dumps({"at": now, "relinked": relinked, "queued": len(queued)}, ensure_ascii=False) + "\n")
-        if relinked or queued:
-            lines = [f"OY remap: {len(relinked)} đổi link, {len(queued)} cần duyệt"]
-            for r in relinked[:5]:
-                lines.append(f"- {r['id']} → {r['to']}")
-            if queued:
-                lines.append("Cần duyệt: " + ", ".join(q["id"] for q in queued[:6]))
+            fh.write(json.dumps({"at": now, "relinked": relinked, "paused": len(queued)}, ensure_ascii=False) + "\n")
+        new_paused = [q for q in queued if q["id"] not in prev_ids]
+        if relinked or new_paused:
+            lines = []
+            if relinked:
+                lines.append(f"OY remap: {len(relinked)} đổi link")
+                for r in relinked[:5]:
+                    lines.append(f"- {r['id']} → {r['to']}")
+            if new_paused:
+                lines.append(f"Ngừng bán {len(new_paused)} SKU (OY 판매종료, không có hàng thay thế):")
+                for q in new_paused[:6]:
+                    lines.append(f"- {q['id']} {q['name']}")
             telegram("\n".join(lines))
     print(f"relinked={len(relinked)} queued={len(queued)}")
 
