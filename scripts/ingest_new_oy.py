@@ -262,7 +262,7 @@ def main():
     added = 0
     for x in data:
         gid = x["goodsNo"]
-        up = oy_upper_category(gid)
+        up = x.get("upper") or oy_upper_category(gid)
         if not up:
             print("skip không xác định ngành", gid)
             continue

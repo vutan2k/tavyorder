@@ -2784,5 +2784,47 @@
     "goodsNo": "A000000128770",
     "brand": "Kamill",
     "name": "Set 5 kem dưỡng ẩm tay mini Kamill (30ml*4)"
+  },
+  {
+    "firestoreId": "A000001004697",
+    "source": "oy",
+    "goodsNo": "A000001004697",
+    "brand": "Anua",
+    "name": "Serum Anua PDRN Hyaluronic Acid Capsule 100 30ml"
+  },
+  {
+    "firestoreId": "A000001004778",
+    "source": "oy",
+    "goodsNo": "A000001004778",
+    "brand": "Aestura",
+    "name": "Kem dưỡng ẩm Aestura Atobarrier 365 80ml"
+  },
+  {
+    "firestoreId": "A000001004805",
+    "source": "oy",
+    "goodsNo": "A000001004805",
+    "brand": "La Roche-Posay",
+    "name": "Kem dưỡng phục hồi La Roche-Posay Cicaplast Baume B5+ 100ml"
+  },
+  {
+    "firestoreId": "A000001005333",
+    "source": "oy",
+    "goodsNo": "A000001005333",
+    "brand": "Torriden",
+    "name": "Serum Torriden Dive-In Low Molecular Hyaluronic Acid 50ml"
+  },
+  {
+    "firestoreId": "A000001005467",
+    "source": "oy",
+    "goodsNo": "A000001005467",
+    "brand": "Wellage",
+    "name": "Ampoule Wellage Real Hyaluronic Blue 100 75ml"
+  },
+  {
+    "firestoreId": "A000000260054",
+    "source": "oy",
+    "goodsNo": "A000000260054",
+    "brand": "Dalba",
+    "name": "Serum xịt dưỡng ẩm Dalba Vital Spray Serum Niacinamide 5% 100ml"
   }
 ]

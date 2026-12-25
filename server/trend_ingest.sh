@@ -17,11 +17,20 @@ trap 'rmdir "$LOCK" 2>/dev/null' EXIT
 
 PY="env -u PYTHONPATH /usr/bin/python3"
 
-# 1. Dò ứng viên (12 để chọn ra tối đa 6 SKU hợp lệ)
-$PY scripts/oy_discover.py --limit 12 --out=reports/oy_new.json || { echo "discover fail"; exit 0; }
+# 0. Đã có bao nhiêu SKU trend hôm nay → chỉ nạp bù cho đủ 6
+HAVE=$($PY scripts/trend_verify.py --count-new 2>/dev/null | tail -1)
+REMAIN=$((6 - ${HAVE:-0}))
+echo "have_today=$HAVE remain=$REMAIN"
+if [ "$REMAIN" -le 0 ]; then
+  echo "đủ 6 SKU hôm nay, bỏ qua"
+  exit 0
+fi
 
-# 2. Nạp tối đa 6 SKU (tự skip sai ngành/thiếu ảnh, publish gate trong script)
-$PY scripts/ingest_new_oy.py --apply --max=6 || echo "ingest fail"
+# 1. Dò ứng viên (10 để chọn ra tối đa REMAIN SKU hợp lệ)
+$PY scripts/oy_discover.py --want 10 --limit 20 --max-seconds 240 --out=reports/oy_new.json || { echo "discover fail"; exit 0; }
+
+# 2. Nạp phần còn thiếu (tự skip sai ngành/thiếu ảnh, publish gate trong script)
+$PY scripts/ingest_new_oy.py --apply --max=$REMAIN || echo "ingest fail"
 
 # 3. Có SKU mới hôm nay -> build + deploy để ảnh lên prod, rồi verify ảnh
 NEW=$($PY scripts/trend_verify.py --count-new 2>/dev/null | tail -1)

@@ -124843,5 +124843,83 @@
   "salePrice": 8900,
   "appliedKrwRate": 20.0,
   "appliedServiceFeePercent": 25.0
+ },
+ {
+  "id": "A000001004697",
+  "name": "Serum Anua PDRN Hyaluronic Acid Capsule 100 30ml",
+  "brand": "Anua",
+  "priceVnd": 687500,
+  "image": "/products/A000001004697.jpg",
+  "foreignPrice": 27500,
+  "price": 27500,
+  "salePrice": 27500,
+  "originalPrice": 57500,
+  "appliedKrwRate": 20.0,
+  "appliedServiceFeePercent": 25.0
+ },
+ {
+  "id": "A000001004778",
+  "name": "Kem dưỡng ẩm Aestura Atobarrier 365 80ml",
+  "brand": "Aestura",
+  "priceVnd": 637500,
+  "image": "/products/A000001004778.jpg",
+  "foreignPrice": 25500,
+  "price": 25500,
+  "salePrice": 25500,
+  "originalPrice": 33000,
+  "appliedKrwRate": 20.0,
+  "appliedServiceFeePercent": 25.0
+ },
+ {
+  "id": "A000001004805",
+  "name": "Kem dưỡng phục hồi La Roche-Posay Cicaplast Baume B5+ 100ml",
+  "brand": "La Roche-Posay",
+  "priceVnd": 737500,
+  "image": "/products/A000001004805.jpg",
+  "foreignPrice": 29500,
+  "price": 29500,
+  "salePrice": 29500,
+  "originalPrice": 41000,
+  "appliedKrwRate": 20.0,
+  "appliedServiceFeePercent": 25.0
+ },
+ {
+  "id": "A000001005333",
+  "name": "Serum Torriden Dive-In Low Molecular Hyaluronic Acid 50ml",
+  "brand": "Torriden",
+  "priceVnd": 857500,
+  "image": "/products/A000001005333.jpg",
+  "foreignPrice": 34300,
+  "price": 34300,
+  "salePrice": 34300,
+  "originalPrice": 50000,
+  "appliedKrwRate": 20.0,
+  "appliedServiceFeePercent": 25.0
+ },
+ {
+  "id": "A000001005467",
+  "name": "Ampoule Wellage Real Hyaluronic Blue 100 75ml",
+  "brand": "Wellage",
+  "priceVnd": 788750,
+  "image": "/products/A000001005467.jpg",
+  "foreignPrice": 31550,
+  "price": 31550,
+  "salePrice": 31550,
+  "originalPrice": 50000,
+  "appliedKrwRate": 20.0,
+  "appliedServiceFeePercent": 25.0
+ },
+ {
+  "id": "A000000260054",
+  "name": "Serum xịt dưỡng ẩm Dalba Vital Spray Serum Niacinamide 5% 100ml",
+  "brand": "Dalba",
+  "priceVnd": 822500,
+  "image": "/products/A000000260054.jpg",
+  "foreignPrice": 32900,
+  "price": 32900,
+  "salePrice": 32900,
+  "originalPrice": 59800,
+  "appliedKrwRate": 20.0,
+  "appliedServiceFeePercent": 25.0
  }
 ]

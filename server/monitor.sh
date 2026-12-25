@@ -148,11 +148,15 @@ if [ $((OY_NOW - OY_PREV)) -ge 900 ]; then
   cd "$REPO" && env -u PYTHONPATH /usr/bin/python3 server/oy_stock_sweep.py >> /tmp/tavy-oystock.log 2>&1
 fi
 
-# 7. Trend ingest 04:00 hằng ngày (chạy nền, script tự lock + tự deploy)
+# 7. Trend ingest: 04:00; nếu chưa đủ 6 SKU hôm nay thì thử lại 10:00 và 16:00
 TREND_STAMP=/tmp/tavy-trend-stamp
-if [ "$(date +%H)" = "04" ] && [ "$(cat "$TREND_STAMP" 2>/dev/null)" != "$(date +%F)" ]; then
-  echo "$(date +%F)" > "$TREND_STAMP"
-  nohup /bin/bash "$REPO/server/trend_ingest.sh" >/dev/null 2>&1 &
+H=$(date +%H)
+if { [ "$H" = "04" ] || [ "$H" = "10" ] || [ "$H" = "16" ]; } && [ "$(cat "$TREND_STAMP" 2>/dev/null)" != "$(date +%F)-$H" ]; then
+  NEW=$(cd "$REPO" && env -u PYTHONPATH /usr/bin/python3 scripts/trend_verify.py --count-new 2>/dev/null | tail -1)
+  if [ "$H" = "04" ] || [ "${NEW:-0}" -lt 6 ]; then
+    echo "$(date +%F)-$H" > "$TREND_STAMP"
+    nohup /bin/bash "$REPO/server/trend_ingest.sh" >/dev/null 2>&1 &
+  fi
 fi
 
 # 8. KPI audit 21:00 hằng ngày (soak P7)
