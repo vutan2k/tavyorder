@@ -9,18 +9,25 @@ LOG=/tmp/cloudflared.log
 CF=$!
 
 U=""
-for _ in $(seq 1 30); do
-  U=$(grep -oE 'https://[a-z0-9-]+\.trycloudflare\.com' "$LOG" | head -1)
+for _ in $(seq 1 40); do
+  # log banner wrap URL ở 80 cột → bỏ newline trước khi grep, nếu không sẽ cắt cụt domain
+  U=$(tr -d '\r\n' < "$LOG" | grep -oE 'https://[a-z0-9-]+\.trycloudflare\.com' | head -1)
   [ -n "$U" ] && break
-  sleep 2
+  sleep 1
 done
 
 if [ -n "$U" ]; then
-  OLD=$(cat /tmp/tunnel_url.txt 2>/dev/null || true)
-  if [ "$U" != "$OLD" ]; then
-    echo "$U" > /tmp/tunnel_url.txt
-    /usr/local/bin/node scripts/set_price_api_config.mjs >> /tmp/price-config.log 2>&1
-  fi
+  # Quick tunnel: curl trực tiếp từ máy này hay fail (hairpin), nên KHÔNG gate theo health local.
+  # Ghi URL + config ngay; monitor sẽ xác minh qua proxy Vercel và sửa nếu lệch.
+  echo "$U" > /tmp/tunnel_url.txt
+  WROTE=""
+  for _ in 1 2 3; do
+    if /usr/local/bin/node scripts/set_price_api_config.mjs >> /tmp/price-config.log 2>&1; then WROTE=1; break; fi
+    sleep 3
+  done
+  [ -n "$WROTE" ] || echo "$(date '+%F %T') FAIL write priceApi config for $U" >> /tmp/price-config.log
+else
+  echo "$(date '+%F %T') không bắt được URL tunnel trong 40s" >> /tmp/price-config.log
 fi
 
 wait $CF

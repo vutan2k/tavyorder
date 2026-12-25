@@ -12,6 +12,7 @@ STATE=/tmp/tavy-monitor-state
 LOG=/tmp/tavy-monitor.log
 MALL_FAILS=/tmp/tavy-mall-fails
 TUN_FAILS=/tmp/tavy-tunnel-fails
+PROXY_FAILS=/tmp/tavy-proxy-fails
 RESTART_STAMP=/tmp/tavy-last-restart
 MALL_URL='https://www.lotteon.com/p/product/LE1205034989?sitmNo=LE1205034989_1227450322&mall_no=1'
 
@@ -91,6 +92,24 @@ else
   fi
 fi
 
+# 3b. proxy same-origin: tunnel trực tiếp OK nhưng Vercel không thấy price-api = config lệch
+PROXY=$(curl -s -m 12 https://tavyorder.vercel.app/api/price/health || true)
+if echo "$PUBLIC" | grep -q '"ok":true' && ! echo "$PROXY" | grep -q '"ok":true'; then
+  N=$(incr "$PROXY_FAILS")
+  PROBLEMS="${PROBLEMS}• proxy Vercel không thấy price-api (${N}/2)\n"
+  if /usr/local/bin/node scripts/set_price_api_config.mjs >> /tmp/price-config.log 2>&1; then
+    ACTIONS="${ACTIONS}• đã đồng bộ lại priceApi config\n"
+  fi
+  if [ "$N" -ge 2 ]; then
+    if restart_service com.tavy.tunnel; then
+      ACTIONS="${ACTIONS}• proxy lệch → restart tunnel\n"
+      reset "$PROXY_FAILS"
+    fi
+  fi
+else
+  reset "$PROXY_FAILS"
+fi
+
 # 4. cache mall quá 25 phút = sweep hỏng
 CACHE_AGE=$(echo "$LOCAL" | python3 -c "import sys,json;
 try:
@@ -106,7 +125,7 @@ if [ "$SITE_CODE" != "200" ]; then
   PROBLEMS="${PROBLEMS}• web công khai HTTP ${SITE_CODE}\n"
 fi
 
-echo "$TS local=${LOCAL:0:40} public=${PUBLIC:0:40} site=$SITE_CODE cacheAge=$CACHE_AGE actions=${ACTIONS:0:60}" >> "$LOG"
+echo "$TS local=${LOCAL:0:40} public=${PUBLIC:0:40} proxy=${PROXY:0:40} site=$SITE_CODE cacheAge=$CACHE_AGE actions=${ACTIONS:0:60}" >> "$LOG"
 
 if [ -n "$PROBLEMS" ] || [ -n "$ACTIONS" ]; then
   LAST=$(cat "$STATE" 2>/dev/null || echo 0)
