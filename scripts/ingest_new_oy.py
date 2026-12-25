@@ -138,8 +138,8 @@ def download(url, gid):
 
 
 def calc_vnd(krw, rate, fee):
-    import math
-    return int(math.ceil(krw * rate * (1 + fee / 100) / 1000) * 1000)
+    # khớp calculateVndPrice() phía web: làm tròn đồng, không làm tròn nghìn
+    return int(round(krw * rate * (1 + fee / 100)))
 
 
 def fs_value(v):
@@ -359,7 +359,10 @@ def main():
             sellable.setdefault("ids", []).append(gid)
         if isinstance(allcat, list) and not any(p.get("id") == gid for p in allcat):
             allcat.append({"id": gid, "name": name_vi, "brand": brand_vi,
-                           "priceVnd": doc["priceVnd"], "image": doc["productImage"]})
+                           "priceVnd": doc["priceVnd"], "image": doc["productImage"],
+                           "foreignPrice": krw, "price": krw, "salePrice": krw,
+                           "originalPrice": orig_krw, "appliedKrwRate": rate,
+                           "appliedServiceFeePercent": fee})
         added += 1
         print(f"OK {gid} {name_vi[:50]} | {len(opts)} opt | {doc['priceVnd']}đ img={has_img} path={doc['productImage']}")
         if max_add and added >= max_add:

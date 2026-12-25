@@ -154,3 +154,10 @@ if [ "$(date +%H)" = "04" ] && [ "$(cat "$TREND_STAMP" 2>/dev/null)" != "$(date 
   echo "$(date +%F)" > "$TREND_STAMP"
   nohup /bin/bash "$REPO/server/trend_ingest.sh" >/dev/null 2>&1 &
 fi
+
+# 8. KPI audit 21:00 hằng ngày (soak P7)
+KPI_STAMP=/tmp/tavy-kpi-stamp
+if [ "$(date +%H)" = "21" ] && [ "$(cat "$KPI_STAMP" 2>/dev/null)" != "$(date +%F)" ]; then
+  echo "$(date +%F)" > "$KPI_STAMP"
+  cd "$REPO" && env -u PYTHONPATH /usr/bin/python3 scripts/health_audit.py >> /tmp/tavy-kpi.log 2>&1
+fi

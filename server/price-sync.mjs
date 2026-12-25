@@ -66,8 +66,10 @@ async function refreshOySkus() {
         }
         pt = d.nextPageToken || '';
       } while (pt);
-      oySkus.sort((a, b) => (ranks.get(a) || 9999) - (ranks.get(b) || 9999));
-      log(`rank-first: ${ranks.size} SKU có rank xếp trước`);
+      const ranked = oySkus.filter((s) => ranks.get(s)).sort((a, b) => ranks.get(a) - ranks.get(b));
+      const rest = oySkus.filter((s) => !ranks.get(s)).sort(() => Math.random() - 0.5);
+      oySkus = [...ranked, ...rest];
+      log(`rank-first: ${ranked.length} SKU có rank trước, ${rest.length} SKU xoay vòng ngẫu nhiên`);
     } catch (e) {
       log(`rank sort skip: ${String(e).slice(0, 80)}`);
     }
