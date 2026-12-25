@@ -12,7 +12,7 @@ import { execFile } from 'node:child_process';
 
 const API = process.env.PRICE_API || 'http://127.0.0.1:8787';
 const MANIFEST = JSON.parse(fs.readFileSync(new URL('./catalog-150.json', import.meta.url), 'utf8'));
-const OY_INTERVAL_MS = Number(process.env.OY_SWEEP_INTERVAL_MS || 2 * 60 * 60 * 1000);
+const OY_INTERVAL_MS = Number(process.env.OY_SWEEP_INTERVAL_MS || 45 * 60 * 1000);
 const MALL_INTERVAL_MS = Number(process.env.MALL_SWEEP_INTERVAL_MS || 60 * 60 * 1000);
 const args = process.argv.slice(2);
 const ONCE = args.includes('--once');
@@ -52,6 +52,25 @@ async function refreshOySkus() {
       pageToken = d.nextPageToken || '';
     } while (pageToken);
     oySkus = [...new Set([...oyManifestSkus, ...extra])];
+    // rank-first: SKU có rank OY được cào đầu mỗi chu kỳ → hàng hot tươi hơn phần long-tail
+    try {
+      const ranks = new Map();
+      let pt = '';
+      do {
+        const u = `${base}?pageSize=300&mask.fieldPaths=rank${pt ? `&pageToken=${encodeURIComponent(pt)}` : ''}`;
+        const r = await fetch(u, { signal: AbortSignal.timeout(15000) });
+        const d = await r.json();
+        for (const doc of d.documents || []) {
+          const rk = doc?.fields?.rank?.integerValue;
+          if (rk) ranks.set(doc.name.split('/').pop(), Number(rk));
+        }
+        pt = d.nextPageToken || '';
+      } while (pt);
+      oySkus.sort((a, b) => (ranks.get(a) || 9999) - (ranks.get(b) || 9999));
+      log(`rank-first: ${ranks.size} SKU có rank xếp trước`);
+    } catch (e) {
+      log(`rank sort skip: ${String(e).slice(0, 80)}`);
+    }
     log(`offers: ${extra.size} goodsNo phụ, tổng sweep ${oySkus.length}`);
   } catch (e) {
     log(`offers load fail: ${String(e).slice(0, 100)} (giữ ${oySkus.length})`);

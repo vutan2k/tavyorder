@@ -155,7 +155,8 @@ for (const p of products) {
   const pageTitle = `${rankLabel}${productName} - Mua Hộ Olive Young | TAVY KOREA`;
   
   const rawDesc = p.description || `Mua hộ ${productName} (${brandName}) chính hãng trực tiếp từ Olive Young Hàn Quốc với quy trình Order 8 Bước Minh Bạch. Giao tận nơi 3-5 ngày qua TAVY KOREA.`;
-  const cleanDesc = rawDesc.replace(/\s+/g, ' ').slice(0, 160).trim();
+  const descWithName = rawDesc.includes(productName) ? rawDesc : `${productName}. ${rawDesc}`;
+  const cleanDesc = descWithName.replace(/\s+/g, ' ').slice(0, 160).trim();
 
   let imgUrl = p.productImage || (Array.isArray(p.images) && p.images[0]) || p.thumbnailUrl || '';
   if (imgUrl.startsWith('/')) {
@@ -251,16 +252,26 @@ for (const p of products) {
     <meta property="og:type" content="product" />
     <meta property="og:site_name" content="TAVY KOREA" />
     <meta property="og:locale" content="vi_VN" />
-    <link rel="canonical" href="${escapeHtml(productUrl)}" />
     <script type="application/ld+json">
 ${safeJsonLdStringify(schemaProduct)}
     </script>`;
 
+  // 1) OpenGraph + JSON-LD (không chứa canonical)
   const ogBlockRegex = /<!-- Open Graph -->[\s\S]*?<link rel="canonical" href=".*?" \/>/i;
   if (ogBlockRegex.test(html)) {
     html = html.replace(ogBlockRegex, () => ogTags);
   } else {
     html = html.replace('</head>', () => `${ogTags}\n  </head>`);
+  }
+
+  // 2) Canonical: thay MỌI canonical còn lại, không phụ thuộc marker.
+  const canonicalTag = `<link rel="canonical" href="${escapeHtml(productUrl)}" />`;
+  const canonicalRe = /<link[^>]+rel=["']canonical["'][^>]*>/gi;
+  if (canonicalRe.test(html)) {
+    canonicalRe.lastIndex = 0;
+    html = html.replace(canonicalRe, () => canonicalTag);
+  } else {
+    html = html.replace('</head>', () => `    ${canonicalTag}\n  </head>`);
   }
 
   // Inject semantic readable HTML shell into <div id="root">

@@ -23,6 +23,8 @@ MANIFEST = os.path.join(REPO, "server", "catalog-150.json")
 SELLABLE = os.path.join(REPO, "server", "catalog-sellable.json")
 ALLCAT = os.path.join(REPO, "public", "data", "all_products_catalog.json")
 PRODUCTS_DIR = os.path.join(REPO, "public", "products")
+sys.path.insert(0, os.path.join(REPO, "scripts"))
+from oy_cosmetics_filter import KEEP_UPPER  # noqa: E402
 
 CAT_VI = {
     "skincare": "Chăm sóc da",
@@ -136,7 +138,8 @@ def download(url, gid):
 
 
 def calc_vnd(krw, rate, fee):
-    return int(round(krw * rate * (1 + fee / 100) / 1000) * 1000)
+    import math
+    return int(math.ceil(krw * rate * (1 + fee / 100) / 1000) * 1000)
 
 
 def fs_value(v):
@@ -168,18 +171,41 @@ def patch_doc(tok, gid, doc):
     urllib.request.urlopen(req, timeout=60).read()
 
 
+def _num(x):
+    if not x:
+        return None
+    return float(x.get("doubleValue") or x.get("integerValue") or x.get("stringValue") or 0)
+
+
 def get_rates(tok):
     u = f"https://firestore.googleapis.com/v1/projects/{PROJECT}/databases/(default)/documents/system_config/rates"
     d = json.load(urllib.request.urlopen(urllib.request.Request(u, headers={"Authorization": "Bearer " + tok})))
     f = d["fields"]
-    rate = float(f["KRW"]["mapValue"]["fields"]["rate"]["doubleValue"])
-    fs = f["serviceFeePercent"]
-    fee = float(fs.get("stringValue") or fs.get("integerValue") or fs.get("doubleValue") or 20)
+    rate = _num((f.get("KRW") or {}).get("mapValue", {}).get("fields", {}).get("rate")) or 19.5
+    fee = _num(f.get("serviceFeePercent")) or 20
     return rate, fee
+
+
+def oy_upper_category(gid):
+    """Ngành chuẩn OY (standardCategory.upperCategoryName). Rỗng = không xác định."""
+    try:
+        r = requests.get(
+            f"https://www.oliveyoung.co.kr/goods/api/v1/detail?goodsNo={gid}",
+            timeout=20, impersonate="chrome124",
+            headers={"Accept": "application/json",
+                     "Referer": "https://www.oliveyoung.co.kr/store/main/main.do"})
+        d = (r.json() or {}).get("data") or {}
+        return ((d.get("standardCategory") or {}).get("upperCategoryName") or "").strip()
+    except Exception:
+        return ""
 
 
 def main():
     apply = "--apply" in sys.argv
+    max_add = 0
+    for a in sys.argv:
+        if a.startswith("--max="):
+            max_add = int(a.split("=", 1)[1] or 0)
     data = json.load(open(SRC))
     data = [x for x in data if x.get("salePrice") and x.get("options")]
     print(f"{len(data)} SKU nguồn")
@@ -236,6 +262,14 @@ def main():
     added = 0
     for x in data:
         gid = x["goodsNo"]
+        up = oy_upper_category(gid)
+        if not up:
+            print("skip không xác định ngành", gid)
+            continue
+        if up not in KEEP_UPPER:
+            print("skip loại hàng", gid, up)
+            continue
+        time.sleep(1)
         tr = trans.get(gid) or {}
         name_vi = tr.get("name_vi") or x["title_kr"]
         brand_vi = tr.get("brand_vi") or x.get("brand_kr") or ""
@@ -273,6 +307,7 @@ def main():
         orig_krw = int(x.get("originPrice") or krw)
         avail = bool(live)
 
+        publishable = bool(has_img and name_vi and len(name_vi.strip()) >= 8 and opts and krw > 0)
         doc = {
             "id": gid, "goodsNo": gid, "firestoreId": gid,
             "name": name_vi, "name_vi": name_vi, "name_kr": x["title_kr"], "nameKr": x["title_kr"],
@@ -281,7 +316,7 @@ def main():
             "brandKr": x.get("brand_kr", ""),
             "category": cat, "category_vi": CAT_VI[cat], "subCategory": sub,
             "categoryPath": f"{CAT_VI[cat]} > {sub} > {sub}",
-            "rank": 0,
+            "rank": None,
             "foreignPrice": krw, "price": krw, "salePrice": krw,
             "originPrice": orig_krw, "originalPrice": orig_krw, "originalPriceWon": orig_krw,
             "priceVnd": calc_vnd(krw, rate, fee),
@@ -296,7 +331,11 @@ def main():
             "usage": "Sử dụng theo hướng dẫn trên bao bì sản phẩm.",
             "status": "available" if avail else "out_of_stock",
             "isAvailable": avail, "isSoldOut": not avail, "is_sold_out": not avail,
-            "isDiscontinued": False, "isPublished": True, "isHighEnd": False, "isChallenge": False,
+            "isDiscontinued": False, "isPublished": publishable, "isHighEnd": False, "isChallenge": False,
+            "ingestState": "published" if publishable else "draft",
+            "ingestSource": "trend",
+            "ingestedAt": now,
+            "publishedAt": now if publishable else None,
             "origin": "KR", "storageProvider": "local",
             "productUrl": x.get("url") or f"https://www.oliveyoung.co.kr/store/goods/getGoodsDetail.do?goodsNo={gid}",
             "createdAt": now, "updatedAt": now, "lastAuditedAt": now,
@@ -322,7 +361,10 @@ def main():
             allcat.append({"id": gid, "name": name_vi, "brand": brand_vi,
                            "priceVnd": doc["priceVnd"], "image": doc["productImage"]})
         added += 1
-        print(f"OK {gid} {name_vi[:50]} | {len(opts)} opt | {doc['priceVnd']}đ img={has_img}")
+        print(f"OK {gid} {name_vi[:50]} | {len(opts)} opt | {doc['priceVnd']}đ img={has_img} path={doc['productImage']}")
+        if max_add and added >= max_add:
+            print(f"đạt giới hạn {max_add} SKU/ngày")
+            break
 
     json.dump(manifest, open(MANIFEST, "w"), ensure_ascii=False, indent=2)
     json.dump(sellable, open(SELLABLE, "w"), ensure_ascii=False, indent=1)

@@ -147,3 +147,10 @@ if [ $((OY_NOW - OY_PREV)) -ge 900 ]; then
   echo "$OY_NOW" > "$OY_LAST"
   cd "$REPO" && env -u PYTHONPATH /usr/bin/python3 server/oy_stock_sweep.py >> /tmp/tavy-oystock.log 2>&1
 fi
+
+# 7. Trend ingest 04:00 hằng ngày (chạy nền, script tự lock + tự deploy)
+TREND_STAMP=/tmp/tavy-trend-stamp
+if [ "$(date +%H)" = "04" ] && [ "$(cat "$TREND_STAMP" 2>/dev/null)" != "$(date +%F)" ]; then
+  echo "$(date +%F)" > "$TREND_STAMP"
+  nohup /bin/bash "$REPO/server/trend_ingest.sh" >/dev/null 2>&1 &
+fi
