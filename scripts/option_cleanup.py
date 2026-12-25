@@ -110,6 +110,8 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--apply", action="store_true")
     ap.add_argument("--limit", type=int, default=0)
+    ap.add_argument("--drift", action="store_true",
+                    help="chỉ xử lý goodsNo có trong reports/option_mismatch.csv")
     args = ap.parse_args()
     tok = token()
     now = datetime.datetime.now(datetime.timezone.utc).isoformat()
@@ -118,6 +120,14 @@ def main():
     selling = [p for p in prods if p.get("status") != "archived" and p.get("isActive") is not False
                and p.get("isPublished") is True and p.get("isSellable") is not False
                and p.get("status") not in ("out_of_stock", "sold_out") and p.get("goodsNo")]
+    if args.drift:
+        import csv
+        drift = set()
+        with open(os.path.join(REPO, "reports", "option_mismatch.csv"), encoding="utf-8") as fh:
+            for row in csv.DictReader(fh):
+                if row.get("goodsNo"):
+                    drift.add(row["goodsNo"])
+        selling = [p for p in selling if p["goodsNo"] in drift]
     if args.limit:
         selling = selling[:args.limit]
 
