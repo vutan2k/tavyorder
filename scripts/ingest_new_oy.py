@@ -316,7 +316,7 @@ def main():
             "brandKr": x.get("brand_kr", ""),
             "category": cat, "category_vi": CAT_VI[cat], "subCategory": sub,
             "categoryPath": f"{CAT_VI[cat]} > {sub} > {sub}",
-            "rank": None,
+            "rank": x.get("oyRank"),
             "foreignPrice": krw, "price": krw, "salePrice": krw,
             "originPrice": orig_krw, "originalPrice": orig_krw, "originalPriceWon": orig_krw,
             "priceVnd": calc_vnd(krw, rate, fee),
