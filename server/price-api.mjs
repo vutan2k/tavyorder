@@ -100,6 +100,40 @@ function keyFor(item) {
   return item.source === 'oy' ? `oy:${item.goodsNo}` : `mall:${item.url}`;
 }
 
+// Hàng đợi sweep: chỉ 1 vòng chạy tại một thời điểm, gộp list mới vào pending.
+// Không gộp thì mỗi 45 phút lại spawn 1 vòng song song → 429 và SKU cuối không bao giờ tới lượt.
+const refreshPending = new Set();
+let refreshRunning = false;
+
+function queueRefresh(list) {
+  for (const g of list) refreshPending.add(g);
+  if (!refreshRunning) drainRefresh();
+}
+
+async function drainRefresh() {
+  refreshRunning = true;
+  const batch = [];
+  try {
+    while (refreshPending.size) {
+      const g = refreshPending.values().next().value;
+      refreshPending.delete(g);
+      const d = await fetchOY(g, { priority: 0 });
+      if (d.ok || d.discontinued) {
+        const key = `oy:${g}`;
+        const val = d.ok ? d : { ...d, ok: false, error: 'discontinued' };
+        cache.set(key, { at: Date.now(), data: val });
+        batch.push({ key, data: val });
+        if (batch.length >= 25) { saveCache(); mirrorPrices(batch.splice(0)).catch(() => {}); }
+      }
+    }
+    if (batch.length) { saveCache(); mirrorPrices(batch).catch(() => {}); }
+  } catch (e) {
+    console.warn('[refresh-oy]', String(e).slice(0, 120));
+  } finally {
+    refreshRunning = false;
+  }
+}
+
 function fresh(entry) {
   return entry && Date.now() - entry.at < CACHE_TTL_MS;
 }
@@ -267,24 +301,8 @@ const server = http.createServer(async (req, res) => {
       for await (const chunk of req) body += chunk;
       const list = [...new Set((JSON.parse(body || '{}').goodsNo || []).filter(Boolean))].slice(0, 600);
       if (!list.length) return send(res, 400, { ok: false, error: 'goodsNo required' });
-      (async () => {
-        const t0 = Date.now();
-        const done = []; let ok = 0, rl = 0;
-        for (const g of list) {
-          const d = await fetchOY(g, { priority: 0 });
-          if (d.ok || d.discontinued) {
-            const key = `oy:${g}`;
-            const val = d.ok ? d : { ...d, ok: false, error: 'discontinued' };
-            cache.set(key, { at: Date.now(), data: val });
-            done.push({ key, data: val });
-            if (d.ok) ok++;
-            if (done.length >= 25) { saveCache(); mirrorPrices(done.splice(0)).catch(() => {}); }
-          } else if (d.status === 429) rl++;
-        }
-        if (done.length) { saveCache(); mirrorPrices(done).catch(() => {}); }
-        console.log(`[refresh-oy] ${ok}/${list.length} ok, 429=${rl}, ${Math.round((Date.now() - t0) / 1000)}s`);
-      })().catch((e) => console.warn('[refresh-oy]', String(e).slice(0, 120)));
-      return send(res, 200, { ok: true, queued: list.length });
+      queueRefresh(list);
+      return send(res, 200, { ok: true, queued: list.length, pending: refreshPending.size });
     }
 
     // Gate 2: batch verify, KHÔNG cache

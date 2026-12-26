@@ -155,7 +155,8 @@ if { [ "$H" = "04" ] || [ "$H" = "10" ] || [ "$H" = "16" ]; } && [ "$(cat "$TREN
   NEW=$(cd "$REPO" && env -u PYTHONPATH /usr/bin/python3 scripts/trend_verify.py --count-new 2>/dev/null | tail -1)
   if [ "$H" = "04" ] || [ "${NEW:-0}" -lt 6 ]; then
     echo "$(date +%F)-$H" > "$TREND_STAMP"
-    nohup /bin/bash "$REPO/server/trend_ingest.sh" >/dev/null 2>&1 &
+    # chạy đồng bộ: launchd sẽ kill process con nếu monitor thoát (không dùng nohup &)
+    timeout 900 /bin/bash "$REPO/server/trend_ingest.sh" >> /tmp/tavy-trend-run.log 2>&1
   fi
 fi
 
