@@ -124921,5 +124921,83 @@
   "originalPrice": 59800,
   "appliedKrwRate": 20.0,
   "appliedServiceFeePercent": 25.0
+ },
+ {
+  "id": "A000000265686",
+  "name": "Son tint dạng nước bóng Alien Tissues Off Glow Lip Stain (6 loại)",
+  "brand": "Alien Tissues",
+  "priceVnd": 447500,
+  "image": "/products/A000000265686.jpg",
+  "foreignPrice": 17900,
+  "price": 17900,
+  "salePrice": 17900,
+  "originalPrice": 24900,
+  "appliedKrwRate": 20.0,
+  "appliedServiceFeePercent": 25.0
+ },
+ {
+  "id": "A000001004545",
+  "name": "Dầu tẩy trang đậu nành Pure Soybean Cleansing Oil 300ml",
+  "brand": "Manyo Factory",
+  "priceVnd": 720000,
+  "image": "/products/A000001004545.jpg",
+  "foreignPrice": 28800,
+  "price": 28800,
+  "salePrice": 28800,
+  "originalPrice": 49000,
+  "appliedKrwRate": 20.0,
+  "appliedServiceFeePercent": 25.0
+ },
+ {
+  "id": "A000000231894",
+  "name": "Serum nang hyaluronic acid PDRN Capsule 100 30ml (kèm kem 30ml)",
+  "brand": "Anua",
+  "priceVnd": 562500,
+  "image": "/products/A000000231894.jpg",
+  "foreignPrice": 22500,
+  "price": 22500,
+  "salePrice": 22500,
+  "originalPrice": 39000,
+  "appliedKrwRate": 20.0,
+  "appliedServiceFeePercent": 25.0
+ },
+ {
+  "id": "A000000232710",
+  "name": "Mặt nạ hydrogel Another Face (4 miếng, 2 loại)",
+  "brand": "Another Face",
+  "priceVnd": 440000,
+  "image": "/products/A000000232710.jpg",
+  "foreignPrice": 17600,
+  "price": 17600,
+  "salePrice": 17600,
+  "originalPrice": 20000,
+  "appliedKrwRate": 20.0,
+  "appliedServiceFeePercent": 25.0
+ },
+ {
+  "id": "A000000247997",
+  "name": "Nước hoa Eau de Parfum (30ml+7ml / 30ml / 10ml)",
+  "brand": "Etlie",
+  "priceVnd": 387500,
+  "image": "/products/A000000247997.jpg",
+  "foreignPrice": 15500,
+  "price": 15500,
+  "salePrice": 15500,
+  "originalPrice": 21000,
+  "appliedKrwRate": 20.0,
+  "appliedServiceFeePercent": 25.0
+ },
+ {
+  "id": "A000001005065",
+  "name": "Mặt nạ serum làm mịn kết cấu số 3 (10 miếng, kèm 2 miếng + 4 miếng pad toner)",
+  "brand": "Numbuzin",
+  "priceVnd": 437500,
+  "image": "/products/A000001005065.jpg",
+  "foreignPrice": 17500,
+  "price": 17500,
+  "salePrice": 17500,
+  "originalPrice": 40000,
+  "appliedKrwRate": 20.0,
+  "appliedServiceFeePercent": 25.0
  }
 ]

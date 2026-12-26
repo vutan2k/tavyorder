@@ -126,6 +126,53 @@ const sitemapUrls = [
 
 const llmsFullProducts = [];
 
+// 4 hub danh mục — khai báo trước vòng lặp để PDP có breadcrumb trỏ về hub
+const HUBS = [
+  {
+    slug: 'cham-soc-da', name: 'Chăm sóc da',
+    title: 'Mỹ phẩm chăm sóc da Hàn Quốc — Serum, kem dưỡng, mặt nạ',
+    desc: 'Tổng hợp serum, kem dưỡng, toner, mặt nạ, tẩy trang và kem chống nắng Olive Young Hàn Quốc. Giá về tay minh bạch, order hộ trực tiếp.',
+    cats: ['Chăm sóc da', 'Kem dưỡng da', 'Kem dưỡng', 'Serum', 'Serum & Tinh chất', 'Tinh chất', 'Tinh chất dưỡng da', 'Sữa rửa mặt', 'Tẩy trang', 'Làm sạch', 'Mặt nạ', 'Toner', 'Toner & Toner Pad', 'Kem chống nắng'],
+    catIds: ['skincare', 'serum', 'cream', 'mask', 'cleanser', 'toner_pad', 'suncare', 'makeup_remover'],
+  },
+  {
+    slug: 'trang-diem', name: 'Trang điểm',
+    title: 'Mỹ phẩm trang điểm Hàn Quốc — Son, cushion, kem nền',
+    desc: 'Son môi, cushion, kem nền, phấn mắt, mascara và phấn má Hàn Quốc chính hãng từ Olive Young. Order hộ nhanh, giá minh bạch.',
+    cats: ['Trang điểm', 'Trang điểm mắt', 'Son môi', 'Kem nền & Che khuyết', 'Kem nền', 'Cushion', 'Phấn nước (Cushion)', 'Phấn má hồng', 'Phấn má', 'Mascara & Kẻ mắt', 'Phấn mắt', 'Phấn phủ kiềm dầu'],
+    catIds: ['makeup', 'lipstick', 'foundation', 'cushion', 'eyeshadow', 'blush', 'powder', 'eye_makeup'],
+  },
+  {
+    slug: 'toc-va-co-the', name: 'Chăm sóc tóc & cơ thể',
+    title: 'Dầu gội, dưỡng thể, sữa tắm Hàn Quốc — Olive Young',
+    desc: 'Dầu gội, dầu xả, serum tóc, sữa tắm và dưỡng thể Hàn Quốc. Hàng chính hãng từ Olive Young, order hộ về Việt Nam.',
+    cats: ['Body & Hair', 'Chăm sóc tóc', 'Chăm sóc cơ thể'],
+    catIds: ['hair_body', 'haircare', 'bodycare'],
+  },
+  {
+    slug: 'nuoc-hoa', name: 'Nước hoa',
+    title: 'Nước hoa Hàn Quốc — Eau de Parfum, nước hoa mini',
+    desc: 'Nước hoa Hàn Quốc chính hãng: Eau de Parfum, nước hoa mini và body mist từ Olive Young. Order hộ, giá minh bạch.',
+    cats: ['Nước hoa', 'Nước hoa & Hương thơm'],
+    catIds: ['fragrance'],
+  },
+];
+
+const inHub = (p, hub) => {
+  const vi = String(p.category_vi || '').trim();
+  const cat = String(p.category || '').trim();
+  return (vi && hub.cats.includes(vi)) || (cat && hub.catIds.includes(cat));
+};
+
+const priceOf = (p) => {
+  const v = Number(p.priceVnd);
+  if (v > 0) return v;
+  const won = Number(p.foreignPrice ?? p.salePrice ?? p.priceKrw ?? p.priceWon ?? p.price) || 0;
+  const rate = Number(p.appliedKrwRate) || 20;
+  const fee = Number(p.appliedServiceFeePercent) || 30;
+  return Math.round(won * rate * (1 + fee / 100));
+};
+
 for (const p of products) {
   if (!p || (!p.goodsNo && !p.id && !p.name)) continue;
   const gid = p.goodsNo || p.id;
@@ -151,6 +198,7 @@ for (const p of products) {
 
   const productName = p.name_vi || p.name;
   const brandName = p.brand_vi || p.brand || 'Olive Young';
+  const hubFor = HUBS.find((h) => inHub(p, h));
   const rankLabel = p.rank ? `[Top ${p.rank} Olive Young] ` : '';
   const pageTitle = `${rankLabel}${productName} - Mua Hộ Olive Young | TAVY KOREA`;
   
@@ -281,6 +329,7 @@ ${safeJsonLdStringify(schemaProduct)}
         <nav style="font-size:0.85rem;color:#6B7280;margin-bottom:16px;">
           <a href="/" style="color:#7A4B9E;text-decoration:none;">Trang chủ</a> &gt; 
           <a href="/products" style="color:#7A4B9E;text-decoration:none;">Mỹ phẩm Olive Young</a> &gt; 
+          ${hubFor ? `<a href="/danh-muc/${hubFor.slug}" style="color:#7A4B9E;text-decoration:none;">${escapeHtml(hubFor.name)}</a> &gt; ` : ''}
           <span>${escapeHtml(brandName)}</span>
         </nav>
         <div style="display:flex;flex-wrap:wrap;gap:32px;align-items:flex-start;">
@@ -344,6 +393,136 @@ ${safeJsonLdStringify(schemaProduct)}
 }
 
 console.log(`[SEO Prerender] Đã xuất bản thành công ${prerenderCount} trang sản phẩm tĩnh chuẩn SEO & GEO!`);
+
+// 2b. Category hubs — trang danh mục tĩnh (HUBS/inHub/priceOf đã khai báo ở trên)
+const hubLinks = HUBS.map((h) => `<a href="/danh-muc/${h.slug}" style="display:inline-block;margin:0 8px 8px 0;padding:8px 14px;border:1px solid #E5E7EB;border-radius:999px;color:#374151;text-decoration:none;font-size:0.85rem;font-weight:600;">${escapeHtml(h.name)}</a>`).join('');
+
+for (const hub of HUBS) {
+  const items = products.filter((p) => inHub(p, hub)).sort((a, b) => {
+    const ra = Number(a.rank) || 9999, rb = Number(b.rank) || 9999;
+    return ra !== rb ? ra - rb : String(a.name || '').localeCompare(String(b.name || ''), 'vi');
+  });
+  const hubUrl = `${BASE_DOMAIN}/danh-muc/${hub.slug}`;
+  const top = items.slice(0, 36);
+  const cards = top.map((p) => {
+    const gid = p.goodsNo || p.id;
+    const slug = generateProductSlug(p);
+    let img = p.productImage || (Array.isArray(p.images) && p.images[0]) || p.thumbnailUrl || '';
+    if (img && img.startsWith('/')) img = BASE_DOMAIN + img;
+    if (!img) img = `${BASE_DOMAIN}/products/${gid}.jpg`;
+    const name = p.name_vi || p.name;
+    const brand = p.brand_vi || p.brand || 'Olive Young';
+    const price = priceOf(p);
+    return `<a href="/san-pham/${slug}" style="display:block;background:#FFF;border:1px solid #EFEAF4;border-radius:12px;overflow:hidden;text-decoration:none;color:inherit;">
+      <img src="${escapeHtml(img)}" alt="${escapeHtml(name)}" loading="lazy" style="width:100%;aspect-ratio:1/1;object-fit:cover;display:block;background:#F7F4FA;" />
+      <div style="padding:10px 12px 14px;">
+        <div style="font-size:0.7rem;font-weight:700;color:#7A4B9E;text-transform:uppercase;margin-bottom:4px;">${escapeHtml(brand)}</div>
+        <div style="font-size:0.85rem;font-weight:600;color:#111827;line-height:1.4;min-height:36px;">${escapeHtml(name)}</div>
+        <div style="margin-top:8px;font-size:0.95rem;font-weight:800;color:#C5A059;">${price.toLocaleString('vi-VN')} đ</div>
+      </div>
+    </a>`;
+  }).join('');
+
+  const schema = {
+    '@context': 'https://schema.org/',
+    '@graph': [
+      {
+        '@type': 'CollectionPage',
+        '@id': `${hubUrl}#collection`,
+        name: hub.title,
+        description: hub.desc,
+        url: hubUrl,
+        isPartOf: { '@type': 'WebSite', name: 'TAVY KOREA', url: BASE_DOMAIN },
+      },
+      {
+        '@type': 'BreadcrumbList',
+        '@id': `${hubUrl}#breadcrumb`,
+        itemListElement: [
+          { '@type': 'ListItem', position: 1, name: 'Trang chủ', item: `${BASE_DOMAIN}/` },
+          { '@type': 'ListItem', position: 2, name: 'Danh mục', item: `${BASE_DOMAIN}/danh-muc` },
+          { '@type': 'ListItem', position: 3, name: hub.name, item: hubUrl },
+        ],
+      },
+      {
+        '@type': 'ItemList',
+        '@id': `${hubUrl}#items`,
+        numberOfItems: items.length,
+        itemListElement: top.slice(0, 20).map((p, i) => ({
+          '@type': 'ListItem',
+          position: i + 1,
+          url: `${BASE_DOMAIN}/san-pham/${generateProductSlug(p)}`,
+          name: p.name_vi || p.name,
+        })),
+      },
+    ],
+  };
+
+  let html = baseHtml;
+  html = html.replace(/<title>[\s\S]*?<\/title>/i, `<title>${escapeHtml(hub.title)} | TAVY KOREA</title>`);
+  if (html.includes('<meta name="description"')) {
+    html = html.replace(/<meta name="description" content=".*?"\s*\/?>/i, `<meta name="description" content="${escapeHtml(hub.desc)}" />`);
+  } else {
+    html = html.replace('</head>', `  <meta name="description" content="${escapeHtml(hub.desc)}" />\n</head>`);
+  }
+  const canonicalTag = `<link rel="canonical" href="${escapeHtml(hubUrl)}" />`;
+  html = html.replace(/<link[^>]+rel=["']canonical["'][^>]*>/gi, () => canonicalTag);
+  html = html.replace('</head>', `  <meta property="og:title" content="${escapeHtml(hub.title)}" />
+    <meta property="og:description" content="${escapeHtml(hub.desc)}" />
+    <meta property="og:url" content="${escapeHtml(hubUrl)}" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="TAVY KOREA" />
+    <script type="application/ld+json">
+${safeJsonLdStringify(schema)}
+    </script>
+  </head>`);
+
+  const body = `<div id="root">
+    <div style="max-width:1200px;margin:0 auto;padding:24px 16px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;">
+      <nav style="font-size:0.85rem;color:#6B7280;margin-bottom:16px;">
+        <a href="/" style="color:#7A4B9E;text-decoration:none;">Trang chủ</a> &gt;
+        <a href="/danh-muc" style="color:#7A4B9E;text-decoration:none;">Danh mục</a> &gt;
+        <span>${escapeHtml(hub.name)}</span>
+      </nav>
+      <h1 style="font-size:1.8rem;font-weight:800;color:#111827;margin:0 0 10px;">${escapeHtml(hub.name)}</h1>
+      <p style="color:#4B5563;line-height:1.6;max-width:780px;">${escapeHtml(hub.desc)}</p>
+      <div style="margin:18px 0 10px;">${hubLinks}</div>
+      <div style="font-size:0.85rem;color:#6B7280;margin-bottom:14px;">${items.length} sản phẩm</div>
+      <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:14px;">${cards}</div>
+      <p style="margin-top:28px;font-size:0.85rem;color:#6B7280;">Giá hiển thị là giá về tay tại Việt Nam, tính theo tỷ giá và phí dịch vụ cập nhật. Xem thêm <a href="/policy" style="color:#7A4B9E;">chính sách order hộ</a>.</p>
+    </div>
+  </div>`;
+  html = html.replace('<div id="root"></div>', () => body);
+
+  const dir = join(DIST_DIR, 'danh-muc', hub.slug);
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(join(dir, 'index.html'), html, 'utf8');
+  sitemapUrls.push({ loc: hubUrl, priority: '0.9', changefreq: 'daily' });
+  console.log(`[SEO Prerender] Hub ${hub.slug}: ${items.length} sản phẩm`);
+}
+
+// Trang /danh-muc — liệt kê 4 hub
+{
+  const hubUrl = `${BASE_DOMAIN}/danh-muc`;
+  const cards = HUBS.map((h) => {
+    const count = products.filter((p) => inHub(p, h)).length;
+    return `<a href="/danh-muc/${h.slug}" style="display:block;background:#FFF;border:1px solid #EFEAF4;border-radius:14px;padding:20px;text-decoration:none;color:inherit;">
+      <div style="font-size:1.05rem;font-weight:800;color:#111827;margin-bottom:6px;">${escapeHtml(h.name)}</div>
+      <div style="font-size:0.85rem;color:#6B7280;line-height:1.5;">${escapeHtml(h.desc)}</div>
+      <div style="margin-top:10px;font-size:0.8rem;font-weight:700;color:#7A4B9E;">${count} sản phẩm →</div>
+    </a>`;
+  }).join('');
+  let html = baseHtml;
+  html = html.replace(/<title>[\s\S]*?<\/title>/i, '<title>Danh mục mỹ phẩm Hàn Quốc | TAVY KOREA</title>');
+  html = html.replace(/<link[^>]+rel=["']canonical["'][^>]*>/gi, () => `<link rel="canonical" href="${hubUrl}" />`);
+  html = html.replace('<div id="root"></div>', () => `<div id="root"><div style="max-width:1100px;margin:0 auto;padding:28px 16px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;">
+    <h1 style="font-size:1.8rem;font-weight:800;color:#111827;margin:0 0 16px;">Danh mục mỹ phẩm Hàn Quốc</h1>
+    <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:16px;">${cards}</div>
+  </div></div>`);
+  mkdirSync(join(DIST_DIR, 'danh-muc'), { recursive: true });
+  writeFileSync(join(DIST_DIR, 'danh-muc', 'index.html'), html, 'utf8');
+  sitemapUrls.push({ loc: hubUrl, priority: '0.8', changefreq: 'weekly' });
+}
+
 
 // 3. Generate llms-full.txt
 let llmsFullContent = `# TAVY KOREA - Danh Mục Toàn Bộ Sản Phẩm Mua Hộ Olive Young Hàn Quốc

@@ -26,6 +26,8 @@ const PolicyPage = lazy(() => import('./pages/PolicyPage'));
 const ProductDetailPage = lazy(() => import('./pages/ProductDetailPage'));
 const SearchResultsPage = lazy(() => import('./pages/SearchResultsPage'));
 const AboutPage = lazy(() => import('./pages/AboutPage'));
+const CategoryPage = lazy(() => import('./pages/CategoryPage'));
+const CategoryIndexPage = lazy(() => import('./pages/CategoryIndexPage'));
 
 export default function App() {
   useEffect(() => {
@@ -70,6 +72,8 @@ export default function App() {
                 <Route path="/about" element={<><Navbar /><AboutPage /></>} />
                 <Route path="/tim-kiem" element={<><Navbar /><SearchResultsPage /></>} />
                 <Route path="/san-pham/:slug" element={<><Navbar /><ProductDetailPage /></>} />
+                <Route path="/danh-muc/:slug" element={<CategoryPage />} />
+                <Route path="/danh-muc" element={<CategoryIndexPage />} />
                 <Route path="/product/:slug" element={<><Navbar /><ProductDetailPage /></>} />
 
                 {/* Admin & Quản trị */}

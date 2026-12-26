@@ -31,9 +31,10 @@ export default function Footer() {
           <div className="footer-col">
             <h5>DANH MỤC HÀNG</h5>
             <ul className="footer-links">
-              <li><a href="/#products">Mỹ phẩm</a></li>
-              <li><a href="/#products">Sâm nấm</a></li>
-              <li><a href="/#products">Thực phẩm chức năng</a></li>
+              <li><Link to="/danh-muc/cham-soc-da">Chăm sóc da</Link></li>
+              <li><Link to="/danh-muc/trang-diem">Trang điểm</Link></li>
+              <li><Link to="/danh-muc/toc-va-co-the">Tóc &amp; cơ thể</Link></li>
+              <li><Link to="/danh-muc/nuoc-hoa">Nước hoa</Link></li>
             </ul>
           </div>
 
