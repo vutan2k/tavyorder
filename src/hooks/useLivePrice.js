@@ -62,7 +62,13 @@ export default function useLivePrice(product) {
         if (refs.length && won > 0) {
           const lo = Math.min(...refs);
           const hi = Math.max(...refs);
-          if (won > hi * HIGH_RATIO || won < lo * LOW_RATIO) ratio = won / (won > hi ? hi : lo);
+          // DB thường lưu giá trước khuyến mãi, nên sale sâu trên OY sẽ bị coi là
+          // lệch nguồn nếu chỉ so salePrice. Giá gốc khớp DB thì đây là sale thật.
+          const origin = Number(d.originWon) || 0;
+          const originMatches = origin > 0 && origin >= lo * LOW_RATIO && origin <= hi * HIGH_RATIO;
+          if (!originMatches && (won > hi * HIGH_RATIO || won < lo * LOW_RATIO)) {
+            ratio = won / (won > hi ? hi : lo);
+          }
         }
         if (ratio !== null) {
           setState({
