@@ -3,6 +3,7 @@ import {
   doc,
   getDoc,
   getDocs,
+  getDocsFromServer,
   setDoc,
   deleteDoc,
   updateDoc,
@@ -422,7 +423,9 @@ export const subscribeToProducts = (onUpdate) => {
         onUpdate(cached);
         return () => {};
       }
-      getDocs(colRef).then((snapshot) => {
+      // getDocsFromServer: tránh việc lần đọc đầu tiên trả cache rỗng lúc SDK
+      // chưa kết nối xong, khiến web rơi về JSON tĩnh cũ và hiện sai giá.
+      getDocsFromServer(colRef).then((snapshot) => {
         const products = snapshot.docs.map(docSnap => ({ goodsNo: docSnap.id, ...docSnap.data() }));
         products.sort((a, b) => {
           const rankA = Number(a.rank) || 9999;
