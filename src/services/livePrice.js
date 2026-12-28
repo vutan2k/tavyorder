@@ -11,9 +11,21 @@ let cfgCache = { data: null, at: 0 };
 let manifestCache = { data: null, at: 0 };
 let batchCache = { data: null, at: 0 };
 
+// Production luôn đi qua proxy same-origin /api/price. Chỉ dev local mới đọc
+// Firestore để lấy tunnel URL. Trước đây getDoc(system_config/priceApi) treo ở
+// client khiến mọi PDP kẹt "Đang kiểm tra giá…" rồi "Tạm khóa giá" dù price-api
+// vẫn sống, vì fetch /api/price không bao giờ được gọi.
+const IS_LOCAL_HOST = typeof window !== 'undefined'
+  && (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1');
+const PROD_CONFIG = { baseUrl: '/api/price', enabled: true };
+
 async function getConfig() {
+  if (!IS_LOCAL_HOST) return PROD_CONFIG;
   if (cfgCache.data && Date.now() - cfgCache.at < CFG_TTL_MS) return cfgCache.data;
-  const snap = await getDoc(doc(db, 'system_config', 'priceApi'));
+  const snap = await Promise.race([
+    getDoc(doc(db, 'system_config', 'priceApi')),
+    new Promise((_, reject) => setTimeout(() => reject(new Error('price_config_timeout')), 6000)),
+  ]);
   if (!snap.exists()) throw new Error('price_api_not_configured');
   const data = snap.data();
   if (!data?.baseUrl) throw new Error('price_api_not_configured');
