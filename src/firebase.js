@@ -8,7 +8,7 @@ import {
   onAuthStateChanged, 
   signOut 
 } from 'firebase/auth';
-import { getFirestore, enableIndexedDbPersistence, enableMultiTabIndexedDbPersistence } from 'firebase/firestore';
+import { initializeFirestore, memoryLocalCache } from 'firebase/firestore';
 import { getStorage } from 'firebase/storage';
 
 // Cấu hình Firebase qua environment variables (kèm fallback công khai để chạy được trên Vercel/Production & Node CLI)
@@ -34,7 +34,9 @@ try {
   // Chỉ gọi các hàm Firebase thật nếu có API Key
   if (firebaseConfig.apiKey && firebaseConfig.apiKey !== 'dummy') {
     authObj = getAuth(app);
-    dbObj = getFirestore(app);
+    // Memory cache: bỏ IndexedDB persistence (deprecated) vì nó làm getDocs
+    // treo ở client, khiến web rơi về JSON tĩnh cũ và hiển thị sai giá.
+    dbObj = initializeFirestore(app, { localCache: memoryLocalCache() });
     storageObj = getStorage(app);
     googleProviderObj = new GoogleAuthProvider();
     googleProviderObj.setCustomParameters({
@@ -53,21 +55,8 @@ export const storage = storageObj;
 export const googleProvider = googleProviderObj;
 export { onAuthStateChanged };
 
-// Bật Offline Data Persistence (Hỗ trợ Multi-tab chống lockup trên trình duyệt)
-try {
-  if (typeof window !== 'undefined' && dbObj && dbObj.type) { // Kiểm tra xem dbObj có phải là Firestore instance thật trên trình duyệt không
-    const enablePersistenceFn = enableMultiTabIndexedDbPersistence || enableIndexedDbPersistence;
-    enablePersistenceFn(dbObj).catch((err) => {
-      if (err.code === 'failed-precondition') {
-        console.warn('Firestore persistence failed: Multiple tabs open');
-      } else if (err.code === 'unimplemented') {
-        console.warn('Firestore persistence not supported by browser');
-      }
-    });
-  }
-} catch {
-  // Ignore in SSR/unsupported env
-}
+// Cache sản phẩm dùng localStorage 10 phút; không bật IndexedDB persistence vì
+// enableMultiTabIndexedDbPersistence đã deprecated và gây treo getDocs trên client.
 
 // 1. Hàm Đăng nhập bằng tài khoản Google 1-click
 export const loginWithGoogle = async () => {
