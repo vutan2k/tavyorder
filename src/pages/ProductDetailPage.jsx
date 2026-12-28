@@ -237,23 +237,29 @@ export default function ProductDetailPage() {
   const liveStatus = demoParam === 'loading' || demoParam === 'failed' ? demoParam : live.status;
   const priceLoading = liveStatus === 'loading';
   const liveOk = liveStatus === 'ok' && Number(live.won) > 0;
-  // Sản phẩm có phân loại: khớp giá live vào phân loại gần nhất (sai lệch ≤10%)
+  // Sản phẩm có phân loại: khớp giá live vào phân loại gần nhất (sai lệch ≤10%).
+  // DB thường lưu giá trước khuyến mãi nên phải so cả giá gốc OY, nếu không SKU
+  // đang sale sâu sẽ không khớp phân loại nào và PDP hiển thị giá DB sai.
   const liveMatchedOptionIdx = useMemo(() => {
     if (!liveOk) return -1;
+    const saleWon = Number(live.won) || 0;
+    const originWon = Number(live.originWon) || 0;
     let best = -1;
     let bestDiff = Infinity;
     options.forEach((o, i) => {
       const v = Number(o?.price_krw || o?.price || o?.sale_price) || 0;
       if (v <= 0) return;
-      const diff = Math.abs(v - Number(live.won));
+      const diff = Math.min(Math.abs(v - saleWon), originWon > 0 ? Math.abs(v - originWon) : Infinity);
       if (diff < bestDiff) { bestDiff = diff; best = i; }
     });
     if (best < 0) return -1;
     const base = Number(options[best]?.price_krw || options[best]?.price || options[best]?.sale_price) || 0;
     if (!base) return -1;
-    const ratio = Number(live.won) / base;
-    return ratio >= 0.9 && ratio <= 1.1 ? best : -1;
-  }, [liveOk, live.won, options]);
+    const saleRatio = saleWon / base;
+    const originRatio = originWon > 0 ? originWon / base : 0;
+    const inRange = (r) => r >= 0.9 && r <= 1.1;
+    return inRange(saleRatio) || inRange(originRatio) ? best : -1;
+  }, [liveOk, live.won, live.originWon, options]);
 
   const liveAppliesToActive = liveOk && (!hasOptions || liveMatchedOptionIdx === selectedOptionIndex);
 
