@@ -1497,10 +1497,6 @@ textarea.input-field {
     padding: 0 2px !important;
     font-size: 0.64rem !important;
   }
-  .product-card-btn-detail svg,
-  .product-card-btn-cart svg {
-    display: none !important;
-  }
 }
 
 /* Mobile Responsiveness for Admin Dashboard & Product Manager */
