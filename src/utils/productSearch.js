@@ -161,11 +161,17 @@ export function searchProductIndex(index, rawQuery, limit = 24) {
   const q = norm(rawQuery);
   if (!q || q.length < 1) return [];
 
-  const variants = expandQuery(q);
+  // Treat an explicit face-wash query as a phrase. In Vietnamese "mặt"
+  // and "mắt" both normalize to "mat", so partial matches include eye cream.
+  const faceWash = q === 'sua rua mat' || q === 'rua mat';
+  const variants = faceWash ? GROUP_LOOKUP.get(q) : expandQuery(q);
   const tokens = q.split(' ').filter((t) => t.length >= 2);
   const scored = [];
 
   for (const entry of index) {
+    if (faceWash && !variants.some(term =>
+      (` ${entry.name || entry.category} `).includes(` ${term} `)
+    )) continue;
     let score = 0;
     let matchedTokens = 0;
 
@@ -173,7 +179,7 @@ export function searchProductIndex(index, rawQuery, limit = 24) {
       let best = 0;
       for (const variant of variants) {
         const parts = variant.split(' ');
-        const probe = parts.length > 1 ? variant : token;
+        const probe = faceWash || parts.length > 1 ? variant : token;
         const nameScore = fieldHit(entry.name, entry.nameWords, probe);
         const brandScore = fieldHit(entry.brand, null, probe);
         const catScore = fieldHit(entry.category, null, probe);

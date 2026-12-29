@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useMemo, useRef, memo } from 'react';
 import { Link } from 'react-router-dom';
 import { ShoppingBag, Eye, ChevronLeft, ChevronRight } from 'lucide-react';
-import { formatVnd, formatKrw } from '../utils/priceCalculator';
+import { formatVnd, formatKrw, discountBadgeFor, storefrontVnd } from '../utils/priceCalculator';
 import { getProductUrl } from '../utils/slugify';
 import OptimizedImage from './OptimizedImage';
 import { getBrandDisplay } from '../utils/brandDisplay';
@@ -155,17 +155,9 @@ function ProductGrid({ products, activeCategory = 'all', krwRate, onSelectProduc
       <div className="product-grid-container">
         {currentProducts.map((product, pIdx) => {
           const won = Number(product.foreignPrice ?? product.priceKrw ?? product.priceWon ?? product.price) || 0;
-          const calculatedVnd = Math.round(won * krwRate);
+          const calculatedVnd = storefrontVnd(won, krwRate);
           const originalPriceWon = Number(product.originalPrice || product.origin_price_krw) || 0;
-          const hasDiscount = originalPriceWon > won;
-          const discountVal = hasDiscount
-            ? (product.discountRate || product.discount_percent
-                ? (String(product.discountRate || product.discount_percent).includes('%')
-                    ? String(product.discountRate || product.discount_percent)
-                    : `${product.discountRate || product.discount_percent}%`)
-                : `${Math.round((1 - won / originalPriceWon) * 100)}%`)
-            : null;
-          const cleanDiscountBadge = discountVal ? (discountVal.startsWith('-') ? discountVal : `-${discountVal}`) : null;
+          const cleanDiscountBadge = discountBadgeFor(originalPriceWon, won);
           const defaultImg = 'https://images.unsplash.com/photo-1620916566398-39f1143ab7be?w=600&auto=format&fit=crop&q=80';
           const productUrl = getProductUrl(product);
 
@@ -306,12 +298,12 @@ function ProductGrid({ products, activeCategory = 'all', krwRate, onSelectProduc
                           >
                             <span>Giá Hàn:</span>
                             <div style={{ display: 'flex', alignItems: 'center', gap: '5px' }}>
-                              {(Number(product.originalPrice || product.origin_price_krw) > Number(product.foreignPrice)) && (
+                              {(originalPriceWon > won) && (
                                 <span style={{ textDecoration: 'line-through', color: '#9CA3AF', fontSize: '0.68rem' }}>
                                   {formatKrw(product.originalPrice || product.origin_price_krw)}
                                 </span>
                               )}
-                              <strong style={{ color: 'var(--text-dark, #374151)', fontWeight: 700 }}>{formatKrw(product.foreignPrice)}</strong>
+                              <strong style={{ color: 'var(--text-dark, #374151)', fontWeight: 700 }}>{formatKrw(won)}</strong>
                             </div>
                           </div>
                           <div

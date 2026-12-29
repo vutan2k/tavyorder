@@ -7,11 +7,11 @@ import Footer from '../components/Footer';
 import OptimizedImage from '../components/OptimizedImage';
 import { CATEGORY_HUBS, getHub, productInHub } from '../data/categoryHubs';
 import { getProductUrl } from '../utils/slugify';
-import { formatVnd } from '../utils/priceCalculator';
+import { formatVnd, getVndFromWon } from '../utils/priceCalculator';
 
 export default function CategoryPage() {
   const { slug } = useParams();
-  const { oliveYoungCatalog } = useContext(AppContext);
+  const { oliveYoungCatalog, rates } = useContext(AppContext);
   const hub = getHub(slug) || CATEGORY_HUBS[0];
 
   const products = useMemo(() => {
@@ -84,7 +84,8 @@ export default function CategoryPage() {
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(160px, 1fr))', gap: 14, paddingBottom: 40 }}>
           {products.map((p) => {
             const img = p.image || p.imageUrl || p.productImage || '';
-            const price = Number(p.priceVnd) || 0;
+            const won = Number(p.foreignPrice ?? p.priceKrw ?? p.priceWon ?? p.price);
+            const price = won > 0 ? getVndFromWon(won, rates) : Number(p.priceVnd) || 0;
             return (
               <Link
                 key={p.id || p.goodsNo || p.name}
@@ -104,7 +105,7 @@ export default function CategoryPage() {
                     {p.name}
                   </div>
                   <div style={{ marginTop: 8, fontSize: 15, fontWeight: 800, color: '#C5A059' }}>
-                    {price ? `${formatVnd(price)} đ` : 'Đang kiểm tra giá'}
+                    {price ? formatVnd(price) : 'Đang kiểm tra giá'}
                   </div>
                 </div>
               </Link>

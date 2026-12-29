@@ -1,4 +1,5 @@
-import React, { useEffect } from 'react';
+import { trapDialogFocus } from '../../utils/dialogFocus';
+import React, { useEffect, useRef } from 'react';
 import { X, Video, FileText, PackageCheck } from 'lucide-react';
 import { getEmbedVideoUrl, isEmbeddableVideo, getDirectImageUrl } from '../../utils/videoUrlHelper.js';
 
@@ -8,11 +9,23 @@ import { getEmbedVideoUrl, isEmbeddableVideo, getDirectImageUrl } from '../../ut
  * Supports backdrop click and Escape key dismissal.
  */
 export default function ProofMediaModal({ media, onClose }) {
+  const dialog = useRef(null);
+  useEffect(() => {
+    if (!media || !dialog.current) return;
+    const trigger = document.activeElement;
+    const release = trapDialogFocus(dialog.current);
+    return () => {
+      release();
+      if (trigger?.isConnected) trigger.focus({ preventScroll: true });
+    };
+  }, [media]);
+
   useEffect(() => {
     if (!media) return;
 
     const handleKeyDown = (e) => {
       if (e.key === 'Escape') {
+        e.stopPropagation();
         onClose();
       }
     };
@@ -46,10 +59,11 @@ export default function ProofMediaModal({ media, onClose }) {
 
   return (
     <div
+      ref={dialog}
       role="dialog"
       aria-modal="true"
       aria-labelledby="proof-media-modal-title"
-      onClick={onClose}
+      onClick={(e) => { e.stopPropagation(); onClose(); }}
       style={{
         position: 'fixed',
         top: 0,
@@ -118,7 +132,7 @@ export default function ProofMediaModal({ media, onClose }) {
           </div>
 
           <button
-            onClick={onClose}
+            onClick={(e) => { e.stopPropagation(); onClose(); }}
             aria-label="Đóng cửa sổ"
             style={{
               background: 'none',
@@ -213,7 +227,7 @@ export default function ProofMediaModal({ media, onClose }) {
           }}
         >
           <button
-            onClick={onClose}
+            onClick={(e) => { e.stopPropagation(); onClose(); }}
             style={{
               padding: '8px 24px',
               borderRadius: '8px',

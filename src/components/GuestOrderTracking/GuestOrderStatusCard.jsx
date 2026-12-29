@@ -643,7 +643,8 @@ export default function GuestOrderStatusCard({
               </div>
 
               {/* Image Preview */}
-              <div
+              <button
+                type="button"
                 onClick={() =>
                   setActiveMedia({
                     type: 'image',
@@ -654,7 +655,7 @@ export default function GuestOrderStatusCard({
                   })
                 }
                 style={{
-                  cursor: 'pointer',
+                  cursor: 'pointer', border: 0, padding: 0, width: '100%',
                   textAlign: 'center',
                   backgroundColor: '#F8FAFC',
                   flex: 1,
@@ -678,19 +679,19 @@ export default function GuestOrderStatusCard({
                     display: 'block'
                   }}
                 />
-              </div>
+              </button>
             </div>
           )}
         </div>
 
         {/* Ảnh bằng chứng admin upload (bill, cân nặng, kiện hàng) */}
-        {Array.isArray(order.proofImages) && order.proofImages.length > 0 && (
+        {proofData.proofImages.length > 0 && (
           <div style={{ marginTop: '14px' }}>
             <div style={{ fontSize: '0.82rem', fontWeight: 700, color: 'var(--text-dark, #1F2937)', marginBottom: '8px' }}>
               Ảnh bằng chứng từ shop
             </div>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(104px, 1fr))', gap: '10px' }}>
-              {order.proofImages.map((url, idx) => (
+              {proofData.proofImages.map((url, idx) => (
                 <button
                   key={`${url}-${idx}`}
                   type="button"
@@ -710,7 +711,7 @@ export default function GuestOrderStatusCard({
                   title="Nhấp để xem ảnh phóng to"
                 >
                   <img
-                    src={getDirectImageUrl(order.proofThumbs?.[idx] || url)}
+                    src={getDirectImageUrl(proofData.proofThumbs[idx])}
                     alt={`Bằng chứng ${idx + 1}`}
                     loading="lazy"
                     decoding="async"

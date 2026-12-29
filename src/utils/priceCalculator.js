@@ -125,3 +125,15 @@ export function formatKrw(amount) {
   if (amount == null || isNaN(amount)) return '₩0';
   return `₩${new Intl.NumberFormat('ko-KR').format(Math.round(amount))}`;
 }
+
+// Use the two displayed KRW prices, even when the catalog percentage is stale.
+export function discountBadgeFor(original, sale) {
+  if (!Number.isFinite(original) || !Number.isFinite(sale) || sale <= 0 || sale >= original) return null;
+  const percent = Math.round((original - sale) * 100 / original);
+  return percent > 0 && percent < 100 ? `-${percent}%` : null;
+}
+
+// Grid and modal props already include the service fee.
+export function storefrontVnd(won, effectiveRate) {
+  return getVndFromWon(won, effectiveRate, 0);
+}

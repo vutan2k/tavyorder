@@ -186,6 +186,20 @@ export function calculateStepProgress(order, orderStatuses = ORDER_STATUSES) {
   };
 }
 
+// Admin uploads can fall back to a compressed inline image when storage is offline.
+function proofImageUrl(value) {
+  if (typeof value !== 'string') return null;
+  const url = value.trim();
+  if (/^data:image\/(?:jpe?g|png|webp|gif|avif);base64,[a-z0-9+/]+={0,2}$/i.test(url)) return url;
+  if (!/^https?:\/\/[^/\s]/i.test(url)) return null;
+  try {
+    const parsed = new URL(url);
+    return parsed.hostname && !parsed.username && !parsed.password ? url : null;
+  } catch {
+    return null;
+  }
+}
+
 /**
  * Extracts and formats transparent fulfillment proof media and tracking badges.
  *
@@ -197,6 +211,8 @@ export function getProofBadges(order) {
     return {
       hasProof: false,
       receiptImageUrl: null,
+      proofImages: [],
+      proofThumbs: [],
       packageWeightKg: null,
       flightCode: null,
       trackingCode: null,
@@ -206,10 +222,18 @@ export function getProofBadges(order) {
     };
   }
 
-  const receiptImageUrl = order.receiptImageUrl || order.billImageUrl || null;
-  const proofImages = Array.isArray(order.proofImages)
-    ? order.proofImages.filter((u) => typeof u === 'string' && /^(https?:\/\/|data:image\/)/i.test(u))
-    : [];
+  const receiptImageUrl = proofImageUrl(order.receiptImageUrl) || proofImageUrl(order.billImageUrl);
+  const proofImages = [];
+  const proofThumbs = [];
+  // Keep the original index until both members of each pair have been validated.
+  const images = Array.isArray(order.proofImages) ? order.proofImages : [];
+  const thumbs = Array.isArray(order.proofThumbs) ? order.proofThumbs : [];
+  images.forEach((value, index) => {
+    const image = proofImageUrl(value);
+    if (!image) return;
+    proofImages.push(image);
+    proofThumbs.push((thumbs.length === images.length && proofImageUrl(thumbs[index])) || image);
+  });
   const packageWeightKg = order.packageWeightKg != null ? order.packageWeightKg : null;
   const flightCode = order.flightCode || null;
   const trackingCode = order.trackingCode || null;
@@ -303,6 +327,7 @@ export function getProofBadges(order) {
     hasProof,
     receiptImageUrl,
     proofImages,
+    proofThumbs,
     packageWeightKg,
     flightCode,
     trackingCode,

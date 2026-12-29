@@ -7,6 +7,7 @@ import { test, setTier } from '../framework/runner.js';
 import {
   assert,
   assertEquals,
+  assertDeepEquals,
   assertContains,
   assertGreaterThan,
 } from '../framework/assert.js';
@@ -470,6 +471,7 @@ test('[SCENARIO-9] Real-World Guest Multi-Order Journey & 8-Step Transparent Ful
       customerPhone: '0912 345 678',
       status: 'completed',
       createdAt: '2026-08-01T10:00:00Z',
+      proofImages: ['https://example.invalid/mai01/store.jpg', 'https://example.invalid/mai01/packing.png'],
       povVideoUrl: 'https://cdn.tavy.vn/videos/pov_mai_01.mp4',
       receiptImageUrl: 'https://cdn.tavy.vn/bills/bill_mai_01.jpg',
       packingVideoUrl: 'https://cdn.tavy.vn/videos/pack_mai_01.mp4',
@@ -543,9 +545,17 @@ test('[SCENARIO-9] Real-World Guest Multi-Order Journey & 8-Step Transparent Ful
   // Transparent Proof Hub verification for Order 2
   const proofBadges2 = getProofBadges(activeOrder2);
   assertEquals(proofBadges2.hasProof, true);
-  assertEquals(proofBadges2.povVideoUrl, 'https://cdn.tavy.vn/videos/pov_mai_01.mp4');
+  assertEquals(proofBadges2.badges.length, 7);
+  // Legacy video fields must not surface in the image-only proof hub.
+  assertEquals(proofBadges2.povVideoUrl, undefined);
+  assertEquals(proofBadges2.packingVideoUrl, undefined);
+  assertEquals(proofBadges2.badges.some(b => b.type === 'video' || b.id === 'pov_video' || b.id === 'packing_video'), false);
+  assertDeepEquals(proofBadges2.proofImages, ['https://example.invalid/mai01/store.jpg', 'https://example.invalid/mai01/packing.png']);
+  assertDeepEquals(proofBadges2.badges.filter(b => b.id.startsWith('proof_image_')).map(b => [b.id, b.type, b.url]), [
+    ['proof_image_0', 'image', 'https://example.invalid/mai01/store.jpg'],
+    ['proof_image_1', 'image', 'https://example.invalid/mai01/packing.png'],
+  ]);
   assertEquals(proofBadges2.receiptImageUrl, 'https://cdn.tavy.vn/bills/bill_mai_01.jpg');
-  assertEquals(proofBadges2.packingVideoUrl, 'https://cdn.tavy.vn/videos/pack_mai_01.mp4');
   assertEquals(proofBadges2.packageWeightKg, 1.45);
   assertEquals(proofBadges2.flightCode, 'VN415 - ICN/HAN');
   assertEquals(proofBadges2.domesticTrackingCode, 'VT992819283VN');
@@ -581,6 +591,7 @@ test('[SCENARIO-10] Case-Insensitive Order ID Lookup & Media Lightbox Verificati
       customerPhone: '0988112233',
       status: 'purchased',
       createdAt: '2026-08-25T15:00:00Z',
+      proofImages: ['https://example.invalid/882194/store.jpg', 'https://example.invalid/882194/packing.png'],
       povVideoUrl: 'https://cdn.tavy.vn/videos/pov_oliveyoung_882194.mp4',
       receiptImageUrl: 'https://cdn.tavy.vn/bills/bill_oliveyoung_882194.jpg',
       items: [
@@ -605,17 +616,29 @@ test('[SCENARIO-10] Case-Insensitive Order ID Lookup & Media Lightbox Verificati
   assertEquals(stepInfo.stepIndex, 3, 'Purchased status is Step 4 (stepIndex 3)');
   assertEquals(stepInfo.progressPercent, '50%');
 
-  // 3. User opens Proof Media Modal for POV Video
+  // 3. Open the second proof image from an order carrying legacy video fields.
   const proof = getProofBadges(targetOrder);
+  // Legacy video fields must not surface in the image-only proof hub.
+  assertEquals(proof.povVideoUrl, undefined);
+  assertEquals(proof.packingVideoUrl, undefined);
+  assertEquals(proof.badges.some(b => b.type === 'video' || b.id === 'pov_video' || b.id === 'packing_video'), false);
+  assertDeepEquals(proof.proofImages, ['https://example.invalid/882194/store.jpg', 'https://example.invalid/882194/packing.png']);
+  assertDeepEquals(proof.badges.filter(b => b.id.startsWith('proof_image_')).map(b => [b.id, b.type, b.url]), [
+    ['proof_image_0', 'image', 'https://example.invalid/882194/store.jpg'],
+    ['proof_image_1', 'image', 'https://example.invalid/882194/packing.png'],
+  ]);
+  assertEquals(proof.badges.length, 3);
+  const selected = proof.badges.find(b => b.id === 'proof_image_1');
   let activeModal = {
-    type: 'video',
-    badgeType: 'pov_video',
-    url: proof.povVideoUrl,
-    title: `Video POV Mua Hàng Tại Store — Đơn #${targetOrder.id}`
+    type: selected.type,
+    badgeType: selected.id,
+    url: selected.url,
+    title: `Ảnh bằng chứng — Đơn #${targetOrder.id}`
   };
 
-  assertEquals(activeModal.type, 'video');
-  assertEquals(activeModal.url, 'https://cdn.tavy.vn/videos/pov_oliveyoung_882194.mp4');
+  assertEquals(activeModal.type, 'image');
+  assertEquals(activeModal.badgeType, 'proof_image_1');
+  assertEquals(activeModal.url, 'https://example.invalid/882194/packing.png');
   assertContains(activeModal.title, 'ORD-882194');
 
   // 4. Modal closes

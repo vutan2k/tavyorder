@@ -1,3 +1,6 @@
+import { getOptionDisplayName } from '../utils/koreanOptionTranslator';
+import { trapDialogFocus } from '../utils/dialogFocus';
+import { discountBadgeFor, storefrontVnd } from '../utils/priceCalculator';
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { X, ShoppingBag, ChevronLeft, ChevronRight, Check } from 'lucide-react';
 import OptimizedImage from './OptimizedImage';
@@ -123,6 +126,33 @@ export default function ProductDetailModal({ product, krwRate, onClose, onOrderN
     onCloseRef.current = onClose;
   }, [onClose]);
 
+  const dialogRef = useRef(null);
+  const zoomRef = useRef(null);
+  const zoomOpen = zoomIndex !== null && allPhotos.length > 0;
+  const lastControl = useRef(null);
+  const releaseTrap = useRef(null);
+  useEffect(() => {
+    if (!product) return;
+    const opener = document.activeElement;
+    return () => {
+      // Release before restoring the opener, including StrictMode effect replay.
+      releaseTrap.current?.();
+      lastControl.current = null;
+      if (opener?.isConnected) opener.focus({ preventScroll: true });
+    };
+  }, [product]);
+  useEffect(() => {
+    const layer = zoomOpen ? zoomRef.current : dialogRef.current;
+    if (!product || !layer) return;
+    releaseTrap.current = trapDialogFocus(layer);
+    if (!zoomOpen && lastControl.current?.isConnected) lastControl.current.focus();
+    return () => {
+      if (!zoomOpen && layer.contains(document.activeElement)) lastControl.current = document.activeElement;
+      releaseTrap.current?.();
+      releaseTrap.current = null;
+    };
+  }, [product, zoomOpen]);
+
   const zoomIndexRef = useRef(zoomIndex);
   useEffect(() => {
     zoomIndexRef.current = zoomIndex;
@@ -196,18 +226,15 @@ export default function ProductDetailModal({ product, krwRate, onClose, onOrderN
     product?.status === 'out_of_stock' ||
     product?.status === 'sold_out'
   );
-  const activeWon = (activeOption?.price_krw || activeOption?.price)
-    ? Number(activeOption.price_krw || activeOption.price)
-    : (Number(product?.foreignPrice ?? product?.priceKrw ?? product?.priceWon ?? product?.price) || 0);
+  const baseWon = Number(product.foreignPrice ?? product.priceKrw ?? product.priceWon ?? product.price) || 0;
+  const optionWon = opt => Number(opt?.price_krw || opt?.price || opt?.sale_price) || baseWon;
+  const activeWon = optionWon(activeOption);
   const originalWon = activeOption?.original_price_krw
     ? Number(activeOption.original_price_krw)
     : (Number(product?.originalPrice || product?.origin_price_krw) || 0);
-  const discountBadgeRaw = activeOption?.discount_percent
-    ? `-${activeOption.discount_percent}%`
-    : (product?.discountRate || (product?.discount_percent ? `-${product.discount_percent}%` : null));
-  const discountBadge = discountBadgeRaw ? (discountBadgeRaw.startsWith('-') ? discountBadgeRaw : `-${discountBadgeRaw}`) : null;
+  const discountBadge = discountBadgeFor(originalWon, activeWon);
   const hasDiscount = originalWon > activeWon;
-  const calculatedVnd = Number(activeOption?.price_vnd) || Math.round(activeWon * krwRate);
+  const calculatedVnd = storefrontVnd(activeWon, krwRate);
   const formatVnd = (n) => (n || n === 0) ? `${new Intl.NumberFormat('vi-VN').format(Math.round(n))} VNĐ` : '0 VNĐ';
   const formatKrw = (n) => `₩${(n || 0).toLocaleString('vi-VN')}`;
 
@@ -256,7 +283,7 @@ export default function ProductDetailModal({ product, krwRate, onClose, onOrderN
 
   return (
     <div 
-      onClick={dismissModal}
+      onClick={(e) => { e.stopPropagation(); dismissModal(); }}
       style={{
         position: 'fixed',
         top: 0, left: 0, right: 0, bottom: 0,
@@ -270,7 +297,12 @@ export default function ProductDetailModal({ product, krwRate, onClose, onOrderN
       }}
     >
       <div 
-        className="modal-content product-detail-popup" 
+        className="modal-content product-detail-popup"
+        ref={dialogRef}
+        role="dialog"
+        aria-modal="true"
+        aria-label={product.name || 'Chi tiết sản phẩm'}
+        tabIndex={-1}
         onClick={(e) => e.stopPropagation()}
         style={{
           backgroundColor: 'var(--bg-white, #FFFFFF)',
@@ -284,7 +316,7 @@ export default function ProductDetailModal({ product, krwRate, onClose, onOrderN
       >
         {/* Nút Đóng Modal */}
         <button
-          onClick={dismissModal}
+          onClick={(e) => { e.stopPropagation(); dismissModal(); }}
           aria-label="Đóng"
           style={{
             position: 'absolute',
@@ -372,10 +404,13 @@ export default function ProductDetailModal({ product, krwRate, onClose, onOrderN
             }}
           >
             {allPhotos.map((photoUrl, pIdx) => (
-              <div 
+              <button
+                type="button"
+                aria-label={`Phóng to ảnh ${pIdx + 1}`}
                 key={pIdx}
                 onClick={() => setZoomIndex(pIdx)}
                 style={{
+                  border: 0, padding: 0, background: 'transparent',
                   flex: '0 0 100%',
                   width: '100%',
                   height: '100%',
@@ -395,7 +430,7 @@ export default function ProductDetailModal({ product, krwRate, onClose, onOrderN
                   priority={pIdx === 0}
                   style={{ width: '100%', height: '100%' }}
                 />
-              </div>
+              </button>
             ))}
           </div>
 
@@ -553,7 +588,10 @@ export default function ProductDetailModal({ product, krwRate, onClose, onOrderN
             <div style={{ marginBottom: '14px' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
                 <span style={{ fontSize: '0.84rem', fontWeight: 700, color: 'var(--text-dark)' }}>
-                  Phân loại ({options.length}):
+                  Phân loại ({options.length})
+                  {activeOption && <span aria-live="polite" style={{ display: 'block' }}>
+                    Đang chọn #{selectedOptionIndex + 1} · {getOptionDisplayName(activeOption, selectedOptionIndex)}
+                  </span>}
                 </span>
                 {activeOption && (
                   <span style={{
@@ -578,15 +616,15 @@ export default function ProductDetailModal({ product, krwRate, onClose, onOrderN
                 {options.map((opt, idx) => {
                   const isSelected = idx === selectedOptionIndex;
                   const isSoldOut = Boolean(opt.is_sold_out || opt.isSoldOut || opt.status === 'out_of_stock' || opt.status === 'sold_out');
-                  const optPriceWon = (opt.price_krw || opt.price) ? Number(opt.price_krw || opt.price) : Number(product.foreignPrice);
-                  const optPriceVnd = Number(opt.price_vnd) || Math.round(optPriceWon * krwRate);
-                  const optDiscount = opt.discount_percent ? `-${opt.discount_percent}%` : null;
+                  const optPriceWon = optionWon(opt);
+                  const optPriceVnd = storefrontVnd(optPriceWon, krwRate);
                   const optImg = opt.image_url || opt.imageUrl || defaultProductImage;
 
                   return (
                     <button
                       key={opt.id || idx}
                       type="button"
+                      aria-pressed={isSelected}
                       disabled={isSoldOut}
                       onClick={() => setSelectedOptionIndex(idx)}
                       style={{
@@ -612,7 +650,7 @@ export default function ProductDetailModal({ product, krwRate, onClose, onOrderN
                           whiteSpace: 'normal',
                           lineHeight: 1.3
                         }}>
-                          {opt.name_vi || opt.name_kr || `Phân loại #${idx + 1}`}
+                          #{idx + 1} · {getOptionDisplayName(opt, idx)}
                         </div>
                         {opt.subtitle_vi ? (
                           <div style={{
@@ -820,7 +858,13 @@ export default function ProductDetailModal({ product, krwRate, onClose, onOrderN
 
       {/* LIGHTBOX PHÓNG TO ẢNH HD FULL SCREEN HỖ TRỢ VUỐT CẢM ỨNG MƯỢT MÀ NHƯ NGOÀI TAB */}
       {zoomIndex !== null && allPhotos.length > 0 && (
-        <div 
+        <div
+          ref={zoomRef}
+          role="dialog"
+          aria-modal="true"
+          aria-label="Ảnh sản phẩm"
+          tabIndex={-1}
+          onClick={(e) => e.stopPropagation()}
           style={{
             position: 'fixed',
             top: 0, left: 0, right: 0, bottom: 0,

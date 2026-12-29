@@ -1,3 +1,5 @@
+import { getVndFromWon } from '../utils/priceCalculator';
+import { cartLivePrice } from '../utils/cartLivePrice';
 import React, { useContext, useState, useEffect, useRef } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { AppContext } from '../context/AppContext';
@@ -68,26 +70,30 @@ export default function CartPage() {
     }
   }, [currentUser]);
 
-  const krwRate = rates?.KRW?.rate || 19.5;
-  const serviceFeeMultiplier = 1 + (rates?.serviceFeePercent ?? 5) / 100;
+  const krwRate = Number(rates?.KRW?.rate || rates?.krwRate) || 19.5;
+  const serviceFee = Number(rates?.serviceFeePercent ?? 5);
   const formatVnd = (n) => (n || n === 0) ? `${new Intl.NumberFormat('vi-VN').format(Math.round(n))} VNĐ` : '0 VNĐ';
   const formatKrw = (n) => new Intl.NumberFormat('ko-KR').format(n) + ' ₩';
 
   // Làm mới giá live khi mở giỏ: giỏ có thể giữ giá lúc thêm, OY đã đổi giá/hết hàng sau đó.
   const [liveMap, setLiveMap] = useState({});
-  const cartKey = (cart || []).map((i) => i?.goodsNo || i?.id || '').join(',');
+  const cartKey = JSON.stringify((cart || []).map(i => [i.goodsNo || i.id, i.cartItemId, i.selectedOptionId]));
   useEffect(() => {
     let cancelled = false;
     const items = (cart || []).slice(0, 6);
+    const seen = new Set();
+    setLiveMap({});
     (async () => {
       for (const it of items) {
         const key = String(it?.goodsNo || it?.id || '');
-        if (!key) continue;
+        if (!key || seen.has(key)) continue;
+        seen.add(key);
         try {
-          const r = await getLivePrice(it);
+          const withOptions = items.some(row => String(row.goodsNo || row.id) === key && (row.selectedOption || row.selectedOptionId));
+          const r = await getLivePrice(it, { withOptions });
           if (cancelled) return;
-          if (r && Number(r.won) > 0) {
-            setLiveMap((m) => ({ ...m, [key]: { won: Number(r.won), soldOut: Boolean(r.soldOut) } }));
+          if (r?.ok) {
+            setLiveMap((m) => ({ ...m, [key]: r }));
           }
         } catch { /* giữ giá cũ; Gate 2 vẫn chặn khi đặt */ }
       }
@@ -100,13 +106,14 @@ export default function CartPage() {
   // Đối chiếu giá sản phẩm/biến thể trực tiếp từ danh mục gốc (products) để chống sửa giá trong localStorage
   const resolveCatalogItem = (item) => {
     const liveKey = String(item?.goodsNo || item?.id || '');
-    const liveHit = liveMap[liveKey];
+    const liveHit = cartLivePrice(item, liveMap[liveKey]);
+    if (liveHit?.soldOut) return { ...item, unavailable: true };
     if (liveHit && liveHit.won > 0) {
       return {
         ...item,
         foreignPrice: liveHit.won,
         price: liveHit.won,
-        priceVnd: Math.round(liveHit.won * krwRate * serviceFeeMultiplier),
+        priceVnd: getVndFromWon(liveHit.won, krwRate, serviceFee),
         priceSource: 'live',
         unavailable: liveHit.soldOut || Boolean(item?.unavailable),
       };
@@ -121,21 +128,24 @@ export default function CartPage() {
 
     const opts = Array.isArray(catalogProd.options) ? catalogProd.options : [];
     const optLabel = getItemOptionText(item);
-    const matchedOpt = (item.selectedOptionId || optLabel)
-      ? opts.find(o => (o.id && o.id === item.selectedOptionId) || (o.name_vi || o.name_kr || o.name) === optLabel)
-      : null;
+    const byId = item.selectedOptionId && opts.find(o => o.id && o.id === item.selectedOptionId);
+    const byLabel = optLabel ? opts.filter(o => (o.name_vi || o.name_kr || o.name) === optLabel) : [];
+    const matchedOpt = byId || (byLabel.length === 1 ? byLabel[0] : null);
+    if (!matchedOpt && (byLabel.length > 1 || (item.selectedOptionId && opts.length))) {
+      return { ...item, unavailable: true };
+    }
 
     const authWon = Number(
-      matchedOpt?.price_krw ?? matchedOpt?.price ?? matchedOpt?.foreignPrice ??
+      matchedOpt?.price_krw ?? matchedOpt?.price ?? matchedOpt?.sale_price ?? matchedOpt?.foreignPrice ??
       catalogProd.foreignPrice ?? catalogProd.price ?? item.foreignPrice ?? item.price
     ) || 0;
-    const authVnd = matchedOpt
-      ? (Number(matchedOpt.price_vnd) || Math.round(authWon * krwRate * serviceFeeMultiplier))
-      : (Number(catalogProd.priceVnd) || Math.round(authWon * krwRate * serviceFeeMultiplier));
+    const authVnd = authWon > 0 ? getVndFromWon(authWon, krwRate, serviceFee)
+      : Number(matchedOpt?.price_vnd || catalogProd.priceVnd) || 0;
 
     return {
       ...item,
-      unavailable: Boolean(matchedOpt && matchedOpt.isAvailable === false),
+      unavailable: Boolean(item.unavailable || matchedOpt?.isAvailable === false ||
+        matchedOpt?.isSoldOut || matchedOpt?.is_sold_out || ['out_of_stock', 'sold_out'].includes(matchedOpt?.status)),
       options: item.options,
       productOptions: opts.length ? opts : (Array.isArray(item.productOptions) ? item.productOptions : []),
       optionText: optLabel,
@@ -150,7 +160,7 @@ export default function CartPage() {
     const verified = resolveCatalogItem(item);
     const won = Number(verified.foreignPrice ?? verified.priceKrw ?? verified.priceWon ?? verified.price) || 0;
     if (won > 0) {
-      return Math.round(won * krwRate * serviceFeeMultiplier);
+      return getVndFromWon(won, krwRate, serviceFee);
     }
     if (typeof verified.priceVnd === 'number' && verified.priceVnd > 0) {
       return Math.round(verified.priceVnd);
@@ -363,7 +373,7 @@ export default function CartPage() {
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '12px', marginBottom: '16px' }}>
           <h1 style={{ fontFamily: 'var(--font-serif)', fontSize: '2.4rem', color: 'var(--text-dark)', margin: 0 }}>Giỏ Hàng Của Bạn</h1>
           <div style={{ backgroundColor: 'var(--bg-subtle-purple, #F3EFF6)', border: '1px solid var(--border-color, #E9D5FF)', borderRadius: '20px', padding: '8px 18px', fontSize: '0.88rem', fontWeight: 700, color: 'var(--text-dark)', display: 'inline-flex', alignItems: 'center', gap: '6px', boxShadow: '0 2px 8px rgba(0, 0, 0, 0.05)' }}>
-            <Globe size={16} /> Tỷ giá áp dụng: <strong>1 KRW = {krwRate} VNĐ</strong>
+            <Globe size={16} /> Tỷ giá: <strong>1 KRW = {krwRate} VNĐ</strong> · Phí dịch vụ {rates?.serviceFeePercent ?? 5}% đã gồm trong tổng tiền
           </div>
         </div>
         
@@ -405,15 +415,15 @@ export default function CartPage() {
                           <p style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>{getItemOptionText(item)}</p>
                         ) : null}
                       </div>
-                      <button onClick={() => removeFromCart(item.cartItemId || item.goodsNo)} style={{ background: 'none', border: 'none', color: '#EF4444', cursor: 'pointer', padding: '4px' }}>
+                      <button type="button" aria-label={`Xóa ${item.name} ${getItemOptionText(item) || ''}`} onClick={() => removeFromCart(item.cartItemId || item.goodsNo)} style={{ background: 'none', border: 'none', color: '#EF4444', cursor: 'pointer', padding: '4px' }}>
                         <Trash2 size={18} />
                       </button>
                     </div>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', marginTop: '16px' }}>
                       <div style={{ display: 'flex', alignItems: 'center', border: '1px solid var(--border-color, #ddd)', borderRadius: '6px', overflow: 'hidden' }}>
-                        <button type="button" onClick={() => updateCartQty(item.cartItemId || item.goodsNo, item.qty - 1)} style={{ padding: '6px 10px', background: 'var(--bg-subtle-purple, #f9f9f9)', color: 'var(--text-dark)', border: 'none', cursor: 'pointer' }}><Minus size={14}/></button>
+                        <button type="button" aria-label={`Giảm số lượng ${item.name} ${getItemOptionText(item) || ''}`} onClick={() => updateCartQty(item.cartItemId || item.goodsNo, item.qty - 1)} style={{ padding: '6px 10px', background: 'var(--bg-subtle-purple, #f9f9f9)', color: 'var(--text-dark)', border: 'none', cursor: 'pointer' }}><Minus size={14}/></button>
                         <span style={{ padding: '6px 16px', fontSize: '0.9rem', fontWeight: 600, minWidth: '40px', textAlign: 'center', color: 'var(--text-dark)' }}>{item.qty}</span>
-                        <button type="button" onClick={() => updateCartQty(item.cartItemId || item.goodsNo, item.qty + 1)} style={{ padding: '6px 10px', background: 'var(--bg-subtle-purple, #f9f9f9)', color: 'var(--text-dark)', border: 'none', cursor: 'pointer' }}><Plus size={14}/></button>
+                        <button type="button" aria-label={`Tăng số lượng ${item.name} ${getItemOptionText(item) || ''}`} onClick={() => updateCartQty(item.cartItemId || item.goodsNo, item.qty + 1)} style={{ padding: '6px 10px', background: 'var(--bg-subtle-purple, #f9f9f9)', color: 'var(--text-dark)', border: 'none', cursor: 'pointer' }}><Plus size={14}/></button>
                       </div>
                       <div style={{ textAlign: 'right' }}>
                         <div style={{ fontWeight: 800, color: 'var(--text-dark)', fontSize: '1.05rem' }}>

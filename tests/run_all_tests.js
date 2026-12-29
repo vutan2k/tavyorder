@@ -8,7 +8,9 @@ register('./framework/loader.js', import.meta.url);
 
 import { runAllTests } from './framework/runner.js';
 
-runAllTests({ exit: true }).catch((err) => {
+try {
+  await runAllTests({ exit: true });
+} catch (err) {
   console.error('Fatal error during test suite execution:', err);
-  process.exit(1);
-});
+  process.exitCode = 1;
+}

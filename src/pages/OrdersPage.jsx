@@ -8,12 +8,11 @@ import {
   Truck, Scale, Info, Play, X, Zap, MessageSquare
 } from 'lucide-react';
 import ProductDetailModal from '../components/ProductDetailModal';
-import { GuestOrderTrackingBar, GuestOrderStatusCard } from '../components/GuestOrderTracking';
-import { findGuestOrders } from '../services/guestTrackingService';
+import { GuestOrderTrackingBar, GuestOrderStatusCard, ProofMediaModal } from '../components/GuestOrderTracking';
+import { findGuestOrders, getProofBadges } from '../services/guestTrackingService';
 import { lookupGuestOrdersInDB } from '../services/dbService';
 import { ORDER_STEPS, getOrderStepIndex, getStatusConfig } from '../data/orderStatuses';
 import { getOrderTotalVnd, formatVnd, formatKrw, getVndFromWon } from '../utils/priceCalculator';
-import { getEmbedVideoUrl, isEmbeddableVideo } from '../utils/videoUrlHelper';
 
 export default function OrdersPage() {
   const { currentUser, orders, rates, oliveYoungCatalog } = useContext(AppContext);
@@ -150,12 +149,12 @@ export default function OrdersPage() {
         {hasGuestSearched && selectedGuestOrder && (
           <div style={{ marginTop: '20px' }}>
             <GuestOrderStatusCard
+              key={selectedGuestOrder.id}
               order={selectedGuestOrder}
               matchedOrders={guestResults}
               selectedOrderIndex={selectedGuestIdx}
               onSelectOrder={setSelectedGuestIdx}
               rates={rates}
-              onOpenMediaModal={(media) => setActiveMediaModal(media)}
               onClose={() => {
                 setHasGuestSearched(false);
                 setGuestResults([]);
@@ -272,6 +271,7 @@ export default function OrdersPage() {
       ) : (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '28px' }}>
           {filteredOrders.map((order) => {
+            const proof = getProofBadges(order);
             const currentStepIdx = getStepIndex(order);
             const statusCfg = getStatusConfig(order.status);
             const krwRate = rates?.KRW?.rate || 19.5;
@@ -431,7 +431,7 @@ export default function OrdersPage() {
                 </div>
 
                 {/* PROOF HUB (BẰNG CHỨNG MUA HÀNG & ĐÓNG GÓI) */}
-                {(order.receiptImageUrl || order.proofImages?.length || order.packageWeightKg || order.flightCode || order.domesticTrackingCode) && (
+                {(proof.receiptImageUrl || proof.proofImages.length > 0 || order.packageWeightKg != null) && (
                   <div style={{
                     padding: '18px 24px',
                     backgroundColor: 'var(--bg-subtle-purple, #F7F4EB)',
@@ -451,9 +451,9 @@ export default function OrdersPage() {
 
                     <div style={{ display: 'flex', flexWrap: 'wrap', gap: '10px' }}>
                       {/* Nút xem Hóa đơn Store */}
-                      {order.receiptImageUrl && (
+                      {proof.receiptImageUrl && (
                         <button
-                          onClick={() => setActiveMediaModal({ type: 'image', url: order.receiptImageUrl, title: 'Hóa Đơn / Bill Mua Hàng tại Hàn Quốc' })}
+                          onClick={() => setActiveMediaModal({ type: 'image', orderId: order.id, url: proof.receiptImageUrl, title: 'Hóa Đơn / Bill Mua Hàng tại Hàn Quốc' })}
                           style={{
                             display: 'inline-flex',
                             alignItems: 'center',
@@ -474,8 +474,21 @@ export default function OrdersPage() {
                         </button>
                       )}
 
+                      {proof.proofImages.map((url, index) => (
+                        <button
+                          key={index}
+                          type="button"
+                          className="btn-outline"
+                          onClick={() => setActiveMediaModal({
+                            type: 'image', url, title: `Ảnh bằng chứng ${index + 1}`, orderId: order.id
+                          })}
+                        >
+                          Xem ảnh bằng chứng {index + 1}
+                        </button>
+                      ))}
+
                       {/* Thông tin Cân Nặng */}
-                      {order.packageWeightKg && (
+                      {order.packageWeightKg != null && (
                         <span style={{
                           display: 'inline-flex',
                           alignItems: 'center',
@@ -659,111 +672,8 @@ export default function OrdersPage() {
         </div>
       )}
 
-      {/* Media Viewer Modal (Video POV / Bill Store / Packing Video) */}
-      {activeMediaModal && (
-        <div 
-          onClick={(e) => {
-            if (e.target === e.currentTarget) {
-              setActiveMediaModal(null);
-            }
-          }}
-          style={{
-            position: 'fixed',
-            top: 0,
-            left: 0,
-            right: 0,
-            bottom: 0,
-            backgroundColor: 'rgba(0,0,0,0.75)',
-            backdropFilter: 'blur(5px)',
-            zIndex: 9999,
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            padding: '20px'
-          }}
-        >
-          <div style={{
-            backgroundColor: 'var(--bg-white, #FFFFFF)',
-            border: '1px solid var(--border-color)',
-            borderRadius: '16px',
-            maxWidth: '640px',
-            width: '100%',
-            overflow: 'hidden',
-            boxShadow: 'var(--shadow-lg)',
-            animation: 'fadeIn 0.2s ease'
-          }}>
-            <div style={{
-              padding: '16px 20px',
-              borderBottom: '1px solid var(--border-color, #EAE6DF)',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              backgroundColor: 'var(--bg-subtle-purple, #FAF9F6)'
-            }}>
-              <h3 style={{ fontSize: '1.05rem', fontWeight: 700, color: 'var(--text-dark, #1F2937)', margin: 0 }}>
-                {activeMediaModal.title}
-              </h3>
-              <button
-                onClick={() => setActiveMediaModal(null)}
-                style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-muted, #6B7280)', padding: '4px' }}
-              >
-                <X size={20} />
-              </button>
-            </div>
-
-            <div style={{ padding: '20px', textAlign: 'center', backgroundColor: '#000000' }}>
-              {activeMediaModal.type === 'video' ? (
-                isEmbeddableVideo(activeMediaModal.url) ? (
-                  <iframe
-                    src={getEmbedVideoUrl(activeMediaModal.url)}
-                    title={activeMediaModal.title}
-                    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                    allowFullScreen
-                    style={{
-                      width: '100%',
-                      height: '380px',
-                      border: 'none',
-                      borderRadius: '8px'
-                    }}
-                  />
-                ) : (
-                  <video
-                    src={activeMediaModal.url}
-                    controls
-                    autoPlay
-                    style={{ maxWidth: '100%', maxHeight: '420px', borderRadius: '8px' }}
-                  >
-                    Trình duyệt không hỗ trợ xem video.
-                  </video>
-                )
-              ) : (
-                <img
-                  src={activeMediaModal.url}
-                  alt={activeMediaModal.title}
-                  style={{ maxWidth: '100%', maxHeight: '420px', objectFit: 'contain', borderRadius: '8px' }}
-                />
-              )}
-            </div>
-
-            <div style={{ padding: '12px 20px', textAlign: 'right', backgroundColor: 'var(--bg-subtle-purple, #FAF9F6)', borderTop: '1px solid var(--border-color, #EAE6DF)' }}>
-              <button
-                onClick={() => setActiveMediaModal(null)}
-                style={{
-                  padding: '8px 18px',
-                  borderRadius: '8px',
-                  backgroundColor: 'var(--purple-primary)',
-                  color: '#FFFFFF',
-                  border: 'none',
-                  fontWeight: 700,
-                  fontSize: '0.85rem',
-                  cursor: 'pointer'
-                }}
-              >
-                Đóng cửa sổ
-              </button>
-            </div>
-          </div>
-        </div>
+      {activeMediaModal && filteredOrders.some(order => order.id === activeMediaModal.orderId) && (
+        <ProofMediaModal media={activeMediaModal} onClose={() => setActiveMediaModal(null)} />
       )}
 
       {/* Popup Modal Chi Tiết Sản Phẩm */}

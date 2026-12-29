@@ -185,9 +185,9 @@ export default function ProductDetailPage() {
   }, [product]);
 
   // Tỷ giá & Phí dịch vụ
-  const krwRate = rates?.KRW?.rate || rates?.krwRate || 19.5;
+  const krwRate = Number(rates?.KRW?.rate || rates?.krwRate) || 19.5;
   const serviceFeePercent = rates?.serviceFeePercent !== undefined ? rates.serviceFeePercent : 5;
-  const effectiveKrwRate = krwRate * (1 + serviceFeePercent / 100);
+  const priceInVnd = won => getVndFromWon(won, krwRate, Number(serviceFeePercent));
 
   // Phân loại hàng (Options)
   const options = Array.isArray(product?.options) ? product.options.filter((o) => o && o.isAvailable !== false) : [];
@@ -320,8 +320,8 @@ export default function ProductDetailPage() {
     : isUnsellableProduct ? 'Tạm ngừng bán'
     : liveOk ? 'Thêm vào giỏ hàng' : 'Tạm ngừng bán';
 
-  const calculatedVnd = Math.round(effectiveWonPrice * effectiveKrwRate);
-  const calculatedOriginalVnd = effectiveOriginalWon > 0 ? Math.round(effectiveOriginalWon * effectiveKrwRate) : 0;
+  const calculatedVnd = priceInVnd(effectiveWonPrice);
+  const calculatedOriginalVnd = effectiveOriginalWon > 0 ? priceInVnd(effectiveOriginalWon) : 0;
   const hasDiscount = calculatedOriginalVnd > calculatedVnd;
   const liveAgeText = liveOk
     ? (live.ageSec && live.ageSec > 60
@@ -779,7 +779,10 @@ export default function ProductDetailPage() {
               <div style={{ marginBottom: '24px' }}>
                 <div style={{ marginBottom: '10px' }}>
                   <label style={{ display: 'block', fontSize: '0.86rem', fontWeight: 700, color: 'var(--text-dark, #374151)' }}>
-                    Chọn phân loại ({options.length} lựa chọn):
+                    Chọn phân loại ({options.length} lựa chọn)
+                    {activeOption && <span aria-live="polite" style={{ display: 'block' }}>
+                      Đang chọn #{selectedOptionIndex + 1} · {getOptionDisplayName(activeOption, selectedOptionIndex)}
+                    </span>}
                   </label>
                 </div>
 
@@ -810,7 +813,7 @@ export default function ProductDetailPage() {
                     const isSoldOut = lvOpt ? Boolean(lvOpt.s) : Boolean(opt.is_sold_out || opt.status === 'out_of_stock');
                     const displayName = getOptionDisplayName(opt, oIdx);
                     const optWon = (lvOpt && Number(lvOpt.p) > 0 ? Number(lvOpt.p) : (liveOk && liveMatchedOptionIdx === oIdx ? Number(live.won) : 0)) || Number(opt.price_krw || opt.price || opt.sale_price || activeWonPrice) || 0;
-                    const optVnd = Math.round(optWon * effectiveKrwRate);
+                    const optVnd = priceInVnd(optWon);
                     const optDiscount = opt.discount_rate || (opt.discount_percent ? `${opt.discount_percent}%` : null);
                     const optImg = opt.image_url || opt.imageUrl || product.productImage;
 

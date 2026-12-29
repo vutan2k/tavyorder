@@ -48,7 +48,7 @@ export default function ChatWidget() {
     return null;
   }
 
-  const btnSize = isMobile ? '40px' : '58px';
+  const btnSize = isMobile ? '44px' : '58px';
 
   return (
     <div

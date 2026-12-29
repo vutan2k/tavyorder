@@ -48,7 +48,7 @@ export default function KROrderHomePage() {
   };
 
 
-  const krwRate = rates?.KRW?.rate || 19.5;
+  const krwRate = Number(rates?.KRW?.rate || rates?.krwRate) || 19.5;
   const serviceFeeMultiplier = 1 + (rates?.serviceFeePercent ?? 5) / 100;
 
   const categories = [
@@ -95,6 +95,10 @@ export default function KROrderHomePage() {
       if (isDeptStoreHighEnd) {
         return false;
       }
+
+      // Ingredients and oil-control claims alone do not identify a product type.
+      if (activeCategory === 'supplements' && /kem ủ tóc|dầu gội|dầu xả|mặt nạ tóc/i.test(name)) return false;
+      if (activeCategory === 'powder' && /^(tinh chất|serum|ampoule)/i.test(name)) return false;
 
       // Top navbar link fallback
       if (activeCategory === 'cosmetics') {
@@ -218,7 +222,7 @@ export default function KROrderHomePage() {
 
       {/* 1. Thanh thông báo hàng đầu */}
       <div className="top-announcement-bar">
-        MUA HÀNG HÀN QUỐC CHÍNH HÃNG 100% | <span>GIAO HÀNG TẬN NƠI TẠI VIỆT NAM (10-20 NGÀY)</span>
+        MUA HÀNG HÀN QUỐC CHÍNH HÃNG 100% | <span>GIAO TẠI VIỆT NAM SAU 10–20 NGÀY LÀM VIỆC TỪ KHI XUẤT KHO SEOUL</span>
       </div>
 
       {/* 2. Header & Navigation */}
@@ -285,6 +289,10 @@ export default function KROrderHomePage() {
                     {cart.length > 99 ? '99+' : cart.length}
                   </span>
                 )}
+              </Link>
+
+              <Link to="/tra-cuu" className="icon-btn desktop-only-icon" aria-label="Tra cứu đơn hàng" title="Tra cứu đơn hàng" style={{ color: 'var(--text-dark)' }}>
+                <PackageSearch size={26} />
               </Link>
 
               {/* Đơn của tôi & Tài khoản & Đăng nhập/Đăng xuất (Desktop only - Trên Mobile được gom gọn vào Menu 3 gạch) */}
@@ -464,6 +472,12 @@ export default function KROrderHomePage() {
             </div>
 
             {/* Lưới sản phẩm */}
+            {oliveYoungCatalog?.length > 0 && !filteredProducts.length && (
+              <div role="status" style={{ textAlign: 'center', padding: '24px' }}>
+                <p>Chưa có sản phẩm trong danh mục này.</p>
+                <button type="button" onClick={() => selectCategory('all')}>Xem tất cả sản phẩm</button>
+              </div>
+            )}
             <ProductGrid
               products={filteredProducts}
               activeCategory={activeCategory}

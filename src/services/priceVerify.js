@@ -31,7 +31,11 @@ export default async function verifyCart(cart) {
     const slice = payload.slice(i, i + CHUNK);
     try {
       const res = await postVerify(slice);
-      (res?.results || []).forEach((r) => results.push(r));
+      // A short batch would shift the remaining prices onto the wrong cart rows.
+      if (!Array.isArray(res?.results) || res.results.length !== slice.length) {
+        return { ok: false, issues: [{ reason: 'incomplete_batch', message: 'Chưa nhận đủ kết quả kiểm tra giá. Vui lòng thử lại.' }] };
+      }
+      results.push(...res.results);
     } catch (e) {
       slice.forEach(() => results.push({ ok: false, error: 'verify_failed' }));
     }
@@ -40,7 +44,8 @@ export default async function verifyCart(cart) {
   const issues = [];
   results.forEach((r, i) => {
     const { item, cartWon } = meta[i] || {};
-    if (!r?.ok) {
+    const liveWon = Number(r?.salePrice ?? r?.priceKrw ?? 0);
+    if (!r?.ok || r.soldOut || !Number.isFinite(liveWon) || liveWon <= 0 || !Number.isFinite(cartWon) || cartWon <= 0) {
       const reason = r?.soldOut || r?.error === 'sold_out' ? 'sold_out' : 'price_unavailable';
       issues.push({
         name: item?.name,
@@ -49,7 +54,6 @@ export default async function verifyCart(cart) {
       });
       return;
     }
-    const liveWon = Number(r.salePrice ?? r.priceKrw ?? 0);
     // Giá live là giá cấp sản phẩm; giỏ có thể đang chọn phân loại khác.
     // Chấp nhận nếu khớp bất kỳ mốc giá hợp lệ nào của sản phẩm (giá giỏ, giá gốc, các phân loại).
     const refs = [cartWon];

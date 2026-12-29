@@ -2,6 +2,7 @@ import { setTier, test } from '../framework/runner.js';
 import {
   assert,
   assertEquals,
+  assertDeepEquals,
   assertContains,
 } from '../framework/assert.js';
 import { ORDER_STATUSES, getStatusConfig, ORDER_STEPS } from '../../src/data/orderStatuses.js';
@@ -214,6 +215,7 @@ test('[F6-8] Step progression & percentage calculator helper', () => {
 test('[F6-9] Proof hub media extraction and badge formatting', () => {
   const richOrder = {
     id: 'ORD-827192',
+    proofImages: ['https://example.invalid/827192/store.jpg', 'https://example.invalid/827192/packing.png'],
     povVideoUrl: 'https://cdn.tavy.vn/videos/pov-827192.mp4',
     receiptImageUrl: 'https://cdn.tavy.vn/receipts/bill-827192.jpg',
     packingVideoUrl: 'https://cdn.tavy.vn/videos/pack-827192.mp4',
@@ -226,12 +228,19 @@ test('[F6-9] Proof hub media extraction and badge formatting', () => {
 
   const proof = getProofBadges(richOrder);
   assertEquals(proof.hasProof, true);
-  assertEquals(proof.povVideoUrl, 'https://cdn.tavy.vn/videos/pov-827192.mp4');
+  // Legacy video fields must not surface in the image-only proof hub.
+  assertEquals(proof.povVideoUrl, undefined);
+  assertEquals(proof.packingVideoUrl, undefined);
+  assertEquals(proof.badges.some(b => b.type === 'video' || b.id === 'pov_video' || b.id === 'packing_video'), false);
+  assertDeepEquals(proof.proofImages, ['https://example.invalid/827192/store.jpg', 'https://example.invalid/827192/packing.png']);
+  assertDeepEquals(proof.badges.filter(b => b.id.startsWith('proof_image_')).map(b => [b.id, b.type, b.url]), [
+    ['proof_image_0', 'image', 'https://example.invalid/827192/store.jpg'],
+    ['proof_image_1', 'image', 'https://example.invalid/827192/packing.png'],
+  ]);
   assertEquals(proof.receiptImageUrl, 'https://cdn.tavy.vn/receipts/bill-827192.jpg');
-  assertEquals(proof.packingVideoUrl, 'https://cdn.tavy.vn/videos/pack-827192.mp4');
   assertEquals(proof.packageWeightKg, 1.85);
   assertEquals(proof.domesticTrackingCode, 'VT882910482VN');
-  assert(proof.badges.length >= 6, 'Should extract all proof badges');
+  assertEquals(proof.badges.length, 7, 'Should extract all proof badges');
 
   const emptyOrder = {};
   const emptyProof = getProofBadges(emptyOrder);
@@ -435,6 +444,7 @@ test('[F6-17] Order pricing calculation hierarchy and fallback rules in Status C
 test('[F6-18] Proof Hub media extraction with multiple media types and carrier formats', () => {
   const proofOrder = {
     id: 'ORD-PROOF-99',
+    proofImages: ['https://example.invalid/proof99/store.jpg', 'https://example.invalid/proof99/packing.png'],
     povVideoUrl: 'https://cdn.tavy.vn/videos/pov_sample.mp4',
     receiptImageUrl: 'https://cdn.tavy.vn/bills/bill_oliveyoung.jpg',
     packingVideoUrl: 'https://cdn.tavy.vn/videos/packing_box.mp4',
@@ -447,9 +457,16 @@ test('[F6-18] Proof Hub media extraction with multiple media types and carrier f
 
   const badges = getProofBadges(proofOrder);
   assertEquals(badges.hasProof, true);
-  assertEquals(badges.povVideoUrl, 'https://cdn.tavy.vn/videos/pov_sample.mp4');
+  // Legacy video fields must not surface in the image-only proof hub.
+  assertEquals(badges.povVideoUrl, undefined);
+  assertEquals(badges.packingVideoUrl, undefined);
+  assertEquals(badges.badges.some(b => b.type === 'video' || b.id === 'pov_video' || b.id === 'packing_video'), false);
+  assertDeepEquals(badges.proofImages, ['https://example.invalid/proof99/store.jpg', 'https://example.invalid/proof99/packing.png']);
+  assertDeepEquals(badges.badges.filter(b => b.id.startsWith('proof_image_')).map(b => [b.id, b.type, b.url]), [
+    ['proof_image_0', 'image', 'https://example.invalid/proof99/store.jpg'],
+    ['proof_image_1', 'image', 'https://example.invalid/proof99/packing.png'],
+  ]);
   assertEquals(badges.receiptImageUrl, 'https://cdn.tavy.vn/bills/bill_oliveyoung.jpg');
-  assertEquals(badges.packingVideoUrl, 'https://cdn.tavy.vn/videos/packing_box.mp4');
   assertEquals(badges.packageWeightKg, 2.15);
   assertEquals(badges.flightCode, 'VN415-ICN-HAN');
   assertEquals(badges.trackingCode, 'AWB-8837192');

@@ -38,6 +38,10 @@ export const CATEGORY_HUBS = [
 
 export function productInHub(product, hub) {
   if (!product) return false;
+  if (/^nước hoa hồng/i.test(String(product.name || '').trim())) {
+    if (hub.slug === 'nuoc-hoa') return false;
+    if (hub.slug === 'cham-soc-da') return true;
+  }
   const vi = String(product.category_vi || '').trim();
   const cat = String(product.category || '').trim();
   if (vi && hub.cats.includes(vi)) return true;
