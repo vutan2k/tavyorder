@@ -285,6 +285,9 @@ function ProductGrid({ products, activeCategory = 'all', krwRate, onSelectProduc
                     const isProductSoldOut = Array.isArray(product.options) && product.options.length > 0
                       ? !product.options.some(opt => !opt.is_sold_out && opt.status !== 'out_of_stock')
                       : Boolean(product.is_sold_out || product.status === 'out_of_stock' || product.isSoldOut);
+                    const hasOptions = Array.isArray(product.options) && product.options.length > 0;
+                    const cartTitle = isProductSoldOut ? 'Tạm hết hàng' : (hasOptions ? 'Chọn phân loại & Đặt mua' : 'Thêm vào giỏ hàng');
+                    const cartText = isProductSoldOut ? 'Hết hàng' : (hasOptions ? 'Chọn loại' : 'Thêm giỏ');
                     return (
                       <>
                         {/* 2 Dòng Giá Rõ Ràng: Giá tại Hàn & Giá về tay */}
@@ -335,8 +338,10 @@ function ProductGrid({ products, activeCategory = 'all', krwRate, onSelectProduc
                               justifyContent: 'center'
                             }}
                             title="Xem chi tiết"
+                            aria-label="Xem chi tiết"
                           >
                             <Eye size={18} />
+                            <span>Chi tiết</span>
                           </button>
 
                           <button
@@ -354,9 +359,11 @@ function ProductGrid({ products, activeCategory = 'all', krwRate, onSelectProduc
                               color: isProductSoldOut ? '#9CA3AF' : undefined,
                               cursor: isProductSoldOut ? 'not-allowed' : 'pointer'
                             }}
-                            title={isProductSoldOut ? "Tạm hết hàng" : (Array.isArray(product.options) && product.options.length > 0 ? "Chọn phân loại & Đặt mua" : "Thêm vào giỏ hàng")}
+                            title={cartTitle}
+                            aria-label={cartTitle}
                           >
                             <ShoppingBag size={18} />
+                            <span>{cartText}</span>
                           </button>
                         </div>
                       </>
