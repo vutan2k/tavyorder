@@ -1,4 +1,4 @@
-import React, { useState, useContext, useMemo, useEffect } from 'react';
+import React, { useState, useContext, useMemo, useEffect, lazy, Suspense } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import {
   Search, Menu, X, ShoppingCart, User, LogOut, Package, AlertCircle, Sun, Moon,
@@ -6,11 +6,12 @@ import {
 } from 'lucide-react';
 import ProductSearch, { ProductSearchBlock } from '../components/ProductSearch';
 import { AppContext } from '../context/AppContext';
-import ProductDetailModal from '../components/ProductDetailModal';
 import HeroSection from '../components/HeroSection';
 import ProductGrid from '../components/ProductGrid';
 import Footer from '../components/Footer';
 import { triggerFlyToCart } from '../utils/flyToCart';
+
+const ProductDetailModal = lazy(() => import('../components/ProductDetailModal'));
 
 
 export default function KROrderHomePage() {
@@ -509,12 +510,36 @@ export default function KROrderHomePage() {
       <Footer />
 
       {/* Modal Xem Chi Tiết Sản Phẩm */}
-      <ProductDetailModal
-        product={detailProduct}
-        krwRate={krwRate * serviceFeeMultiplier}
-        onClose={() => setDetailProduct(null)}
-        onOrderNow={handleAddToCart}
-      />
+      {detailProduct && (
+        <Suspense
+          fallback={(
+            <div
+              role="status"
+              aria-live="polite"
+              style={{
+                position: 'fixed',
+                inset: 0,
+                zIndex: 1000,
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                background: 'rgba(0, 0, 0, 0.35)'
+              }}
+            >
+              <span style={{ padding: '16px 24px', borderRadius: '8px', background: '#FFFFFF' }}>
+                Đang tải chi tiết sản phẩm…
+              </span>
+            </div>
+          )}
+        >
+          <ProductDetailModal
+            product={detailProduct}
+            krwRate={krwRate * serviceFeeMultiplier}
+            onClose={() => setDetailProduct(null)}
+            onOrderNow={handleAddToCart}
+          />
+        </Suspense>
+      )}
     </div>
   );
 }

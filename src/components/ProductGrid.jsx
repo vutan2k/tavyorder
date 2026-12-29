@@ -6,6 +6,8 @@ import { getProductUrl } from '../utils/slugify';
 import OptimizedImage from './OptimizedImage';
 import { getBrandDisplay } from '../utils/brandDisplay';
 
+const LOCAL_PRODUCT_IMAGE_RE = /^\/products\/(A[0-9]+)\.(?:jpe?g|png|webp)$/i;
+
 function ProductGrid({ products, activeCategory = 'all', krwRate, onSelectProduct, onViewDetail, itemsPerPage = 24 }) {
   const [currentPage, setCurrentPage] = useState(() => {
     try {
@@ -160,6 +162,11 @@ function ProductGrid({ products, activeCategory = 'all', krwRate, onSelectProduc
           const cleanDiscountBadge = discountBadgeFor(originalPriceWon, won);
           const defaultImg = 'https://images.unsplash.com/photo-1620916566398-39f1143ab7be?w=600&auto=format&fit=crop&q=80';
           const productUrl = getProductUrl(product);
+          const productImageSrc = product.productImage || (product.goodsNo ? `/products/${product.goodsNo}.jpg` : '') || product.thumbnailUrl || defaultImg;
+          const localImageMatch = productImageSrc.match(LOCAL_PRODUCT_IMAGE_RE);
+          const thumbnailSrc = import.meta.env.PROD && localImageMatch
+            ? `/products/thumbs/${localImageMatch[1]}.webp`
+            : undefined;
 
           return (
             <div
@@ -185,7 +192,8 @@ function ProductGrid({ products, activeCategory = 'all', krwRate, onSelectProduc
                 style={{ position: 'relative', width: '100%', overflow: 'hidden', cursor: 'pointer', display: 'block' }}
               >
                 <OptimizedImage
-                  src={product.productImage || (product.goodsNo ? `/products/${product.goodsNo}.jpg` : '') || product.thumbnailUrl || defaultImg}
+                  src={productImageSrc}
+                  thumbnailSrc={thumbnailSrc}
                   alt={product.name || 'Sản phẩm Hàn Quốc'}
                   aspectRatio="1 / 1"
                   objectFit="cover"

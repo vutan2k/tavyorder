@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { ArrowRight } from 'lucide-react';
 
 const BANNER_IMAGES = [
@@ -18,25 +18,112 @@ const BANNER_IMAGES = [
 
 export default function HeroSection() {
   const [currentIndex, setCurrentIndex] = useState(0);
+  const [requestedIndex, setRequestedIndex] = useState(0);
+  const [loadedIndexes, setLoadedIndexes] = useState(() => new Set());
   const [touchStartX, setTouchStartX] = useState(null);
   const [isHovered, setIsHovered] = useState(false);
-  const timerRef = useRef(null);
+  const loadedIndexesRef = useRef(new Set());
+  const imagePromisesRef = useRef(new Map());
+  const currentIndexRef = useRef(0);
+  const requestedIndexRef = useRef(0);
+  const requestIdRef = useRef(0);
+
+  const preloadImage = useCallback((index) => {
+    if (imagePromisesRef.current.has(index)) {
+      return imagePromisesRef.current.get(index);
+    }
+
+    if (typeof window === 'undefined' || typeof window.Image === 'undefined') {
+      return Promise.resolve(false);
+    }
+
+    const promise = new Promise((resolve) => {
+      const image = new window.Image();
+      image.onload = () => {
+        if (!loadedIndexesRef.current.has(index)) {
+          loadedIndexesRef.current.add(index);
+          setLoadedIndexes(new Set(loadedIndexesRef.current));
+        }
+        resolve(true);
+      };
+      image.onerror = () => {
+        imagePromisesRef.current.delete(index);
+        resolve(false);
+      };
+      image.src = BANNER_IMAGES[index].url;
+    });
+
+    imagePromisesRef.current.set(index, promise);
+    return promise;
+  }, []);
+
+  const goToIndex = useCallback((index) => {
+    const targetIndex = (index + BANNER_IMAGES.length) % BANNER_IMAGES.length;
+    const requestId = ++requestIdRef.current;
+    requestedIndexRef.current = targetIndex;
+    setRequestedIndex(targetIndex);
+
+    // Selecting the visible image cancels any older pending transition.
+    if (targetIndex === currentIndexRef.current) return;
+
+    preloadImage(targetIndex).then((loaded) => {
+      if (requestId !== requestIdRef.current) return;
+
+      if (!loaded) {
+        requestedIndexRef.current = currentIndexRef.current;
+        setRequestedIndex(currentIndexRef.current);
+        return;
+      }
+
+      currentIndexRef.current = targetIndex;
+      setCurrentIndex(targetIndex);
+    });
+  }, [preloadImage]);
+
+  // The first image is the only image requested by the initial render.
+  useEffect(() => {
+    preloadImage(0);
+  }, [preloadImage]);
+
+  // Once the visible image is ready, warm the next image during idle time.
+  useEffect(() => {
+    if (!loadedIndexes.has(currentIndex)) return undefined;
+    const nextIndex = (currentIndex + 1) % BANNER_IMAGES.length;
+    if (loadedIndexesRef.current.has(nextIndex)) return undefined;
+
+    let idleId;
+    let timeoutId;
+    const prefetch = () => preloadImage(nextIndex);
+
+    if (typeof window.requestIdleCallback === 'function') {
+      idleId = window.requestIdleCallback(prefetch, { timeout: 1500 });
+    } else {
+      timeoutId = window.setTimeout(prefetch, 300);
+    }
+
+    return () => {
+      if (idleId !== undefined && typeof window.cancelIdleCallback === 'function') {
+        window.cancelIdleCallback(idleId);
+      }
+      if (timeoutId !== undefined) window.clearTimeout(timeoutId);
+    };
+  }, [currentIndex, loadedIndexes, preloadImage]);
 
   // Tự động chuyển ảnh sau mỗi 3.5 giây (tạm dừng khi rê chuột)
   useEffect(() => {
-    if (isHovered) return;
-    timerRef.current = setInterval(() => {
-      setCurrentIndex((prev) => (prev + 1) % BANNER_IMAGES.length);
+    if (isHovered) return undefined;
+    const timer = setInterval(() => {
+      goToIndex(requestedIndexRef.current + 1);
     }, 3500);
-    return () => clearInterval(timerRef.current);
-  }, [isHovered]);
+    return () => clearInterval(timer);
+  }, [goToIndex, isHovered]);
 
   const handlePrev = () => {
-    setCurrentIndex((prev) => (prev - 1 + BANNER_IMAGES.length) % BANNER_IMAGES.length);
+    goToIndex(currentIndexRef.current - 1);
   };
 
   const handleNext = () => {
-    setCurrentIndex((prev) => (prev + 1) % BANNER_IMAGES.length);
+    goToIndex(currentIndexRef.current + 1);
   };
 
   const handleTouchStart = (e) => {
@@ -103,7 +190,7 @@ export default function HeroSection() {
                     left: 0,
                     width: '100%',
                     height: '100%',
-                    backgroundImage: `url("${img.url}")`,
+                    backgroundImage: (idx === 0 || loadedIndexes.has(idx)) ? `url("${img.url}")` : undefined,
                     backgroundSize: 'cover',
                     backgroundPosition: 'center',
                     opacity: idx === currentIndex ? 1 : 0,
@@ -133,13 +220,13 @@ export default function HeroSection() {
                 {BANNER_IMAGES.map((_, idx) => (
                   <button
                     key={idx}
-                    onClick={() => setCurrentIndex(idx)}
+                    onClick={() => goToIndex(idx)}
                     aria-label={`Chuyển đến ảnh ${idx + 1}`}
                     style={{
-                      width: idx === currentIndex ? '16px' : '5px',
+                      width: idx === requestedIndex ? '16px' : '5px',
                       height: '5px',
                       borderRadius: '3px',
-                      backgroundColor: idx === currentIndex ? '#FFFFFF' : 'rgba(255, 255, 255, 0.5)',
+                      backgroundColor: idx === requestedIndex ? '#FFFFFF' : 'rgba(255, 255, 255, 0.5)',
                       border: 'none',
                       padding: 0,
                       cursor: 'pointer',

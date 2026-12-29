@@ -11,6 +11,7 @@ import React, { useState } from 'react';
  */
 export default function OptimizedImage({
   src,
+  thumbnailSrc,
   alt = 'Sản phẩm Hàn Quốc',
   aspectRatio = '1 / 1',
   priority = false,
@@ -25,21 +26,52 @@ export default function OptimizedImage({
   onError,
   ...rest
 }) {
-  const [isLoaded, setIsLoaded] = useState(false);
-  const [hasError, setHasError] = useState(false);
+  const originalSrc = src || fallbackSrc;
+  const imageCandidates = [];
 
-  const finalSrc = hasError ? fallbackSrc : (src || fallbackSrc);
+  if (thumbnailSrc && thumbnailSrc !== originalSrc) {
+    imageCandidates.push(thumbnailSrc);
+  }
+  if (originalSrc && !imageCandidates.includes(originalSrc)) {
+    imageCandidates.push(originalSrc);
+  }
+  if (fallbackSrc && !imageCandidates.includes(fallbackSrc)) {
+    imageCandidates.push(fallbackSrc);
+  }
+
+  const sourceKey = `${thumbnailSrc || ''}\u0000${src || ''}\u0000${fallbackSrc || ''}`;
+  const initialState = { sourceKey, failedCount: 0, isLoaded: false, terminalError: false };
+  const [imageState, setImageState] = useState(initialState);
+  const currentState = imageState.sourceKey === sourceKey ? imageState : initialState;
+  const candidateIndex = Math.min(currentState.failedCount, imageCandidates.length - 1);
+  const finalSrc = imageCandidates[candidateIndex];
+  const isLoaded = currentState.isLoaded;
+  const hasError = currentState.terminalError
+    || (imageCandidates.length > 1 && currentState.failedCount >= imageCandidates.length - 1);
+
+  const updateImageState = (updater) => {
+    setImageState((previousState) => {
+      const previous = previousState.sourceKey === sourceKey ? previousState : initialState;
+      return updater(previous);
+    });
+  };
 
   const handleLoad = (e) => {
-    setIsLoaded(true);
+    updateImageState((previous) => ({ ...previous, isLoaded: true, terminalError: false }));
     if (onLoad) onLoad(e);
   };
 
   const handleError = (e) => {
-    if (!hasError) {
-      setHasError(true);
-      if (onError) onError(e);
-    }
+    if (currentState.terminalError) return;
+
+    updateImageState((previous) => {
+      if (previous.terminalError) return previous;
+      if (previous.failedCount >= imageCandidates.length - 1) {
+        return { ...previous, isLoaded: false, terminalError: true };
+      }
+      return { ...previous, failedCount: previous.failedCount + 1, isLoaded: false };
+    });
+    if (onError) onError(e);
   };
 
   return (
