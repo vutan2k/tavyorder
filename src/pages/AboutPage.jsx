@@ -1,7 +1,7 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
 import { Helmet } from 'react-helmet-async';
-import { ShieldCheck, Video, BadgeCheck, ArrowRight, Phone, Mail, PackageSearch } from 'lucide-react';
+import { ShieldCheck, Camera, BadgeCheck, ArrowRight, Phone, Mail, PackageSearch } from 'lucide-react';
 import Footer from '../components/Footer';
 import { ORDER_WORKFLOW_STEPS } from '../components/HowItWorksSection';
 
@@ -9,12 +9,12 @@ const COMMITMENTS = [
   {
     icon: BadgeCheck,
     title: 'Chính hãng 100%',
-    desc: 'Mua trực tiếp tại Olive Young, KGC, Nonghyup và hiệu thuốc nội địa Hàn Quốc. Có bill và video mua hàng cho từng đơn.'
+    desc: 'Mua trực tiếp tại Olive Young, KGC, Nonghyup và hiệu thuốc nội địa Hàn Quốc. Có ảnh hóa đơn/ảnh chứng từ mua hàng cho từng đơn.'
   },
   {
-    icon: Video,
+    icon: Camera,
     title: 'Minh bạch từng bước',
-    desc: 'Khách theo dõi 8 bước từ lúc chốt đơn đến khi giao tận tay: video POV, bill, cân nặng, mã vận đơn bay và vận đơn Việt Nam.'
+    desc: 'Khách theo dõi 8 bước từ lúc chốt đơn đến khi giao tận tay: ảnh hóa đơn/ảnh chứng từ, cân nặng, mã vận đơn bay và vận đơn Việt Nam.'
   },
   {
     icon: ShieldCheck,
@@ -61,7 +61,7 @@ export default function AboutPage() {
               TAVY là dịch vụ mua hộ trực tiếp tại Hàn Quốc. Khách chọn sản phẩm trên web hoặc gửi link từ Olive Young, KGC, Nonghyup, hiệu thuốc; TAVY mua đúng sản phẩm, đúng phân loại, đóng kiện và gửi về Việt Nam.
             </p>
             <p style={{ fontSize: '0.94rem', lineHeight: 1.8, color: 'var(--text-muted)', margin: 0 }}>
-              Mỗi đơn đều có bằng chứng thực tế: video mua hàng tại quầy, bill thanh toán, ảnh cân nặng và kiện hàng, mã vận đơn bay. Khách tra cứu được tiến độ bằng số điện thoại đặt hàng, không cần đăng nhập.
+              Mỗi đơn đều có bằng chứng thực tế: ảnh hóa đơn/ảnh chứng từ mua hàng, ảnh cân nặng và kiện hàng, mã vận đơn bay. Khách tra cứu được tiến độ bằng số điện thoại đặt hàng, không cần đăng nhập.
             </p>
           </section>
 

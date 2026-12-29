@@ -461,7 +461,6 @@ export default function ProductDetailPage() {
       url: `${SITE_URL}/san-pham/${slug}`,
       priceCurrency: 'VND',
       price: calculatedVnd,
-      priceValidUntil: '2027-12-31',
       availability: product.is_sold_out || product.isSoldOut ? 'https://schema.org/OutOfStock' : 'https://schema.org/InStock',
       itemCondition: 'https://schema.org/NewCondition'
     }
@@ -470,7 +469,7 @@ export default function ProductDetailPage() {
   const pageTitle = `${product.name} - Mua Hộ Olive Young Hàn Quốc | TAVY KOREA`;
   const pageDescription = product.description 
     ? `${product.description.slice(0, 155)}...` 
-    : `Đặt mua hộ ${product.name} chính hãng tại Olive Young Hàn Quốc. Tỷ giá minh bạch, giao tận nơi 10-20 ngày qua TAVY Korea.`;
+    : `Đặt mua hộ ${product.name} chính hãng tại Olive Young Hàn Quốc. Tỷ giá minh bạch, giao hàng dự kiến 10–20 ngày làm việc kể từ khi xuất kho Seoul qua TAVY Korea.`;
 
   return (
     <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column', backgroundColor: 'var(--bg-ivory, #FAF9F6)' }}>

@@ -188,16 +188,16 @@ export default function PolicyPage() {
                 <h3 style={{ fontSize: '0.98rem', fontWeight: 700, color: 'var(--text-dark, #111827)', marginBottom: '4px' }}>2. Quy định về giá bán & Tỷ giá Won (KRW)</h3>
                 <ul style={{ paddingLeft: '18px', margin: 0, color: 'var(--text-muted)' }}>
                   <li><strong>Giá gốc tại Hàn (Won ₩):</strong> Tính theo giá niêm yết tại store hoặc website Hàn Quốc (ưu tiên áp dụng giá sale tại thời điểm đặt cọc).</li>
-                  <li><strong>Tỷ giá Won (KRW):</strong> Niêm yết công khai và cập nhật minh bạch theo hệ thống thời gian thực.</li>
-                  <li><strong>Công thức tính giá trọn gói về tay:</strong> <code>Giá về tay (VNĐ) = Giá gốc Won x Tỷ giá KRW + Phí dịch vụ</code>.</li>
-                  <li><strong>Thanh toán 1 lần duy nhất:</strong> Giá về tay hiển thị trên web đã bao gồm 100% tiền hàng, công mua hộ, đóng gói 3 lớp và phí vận chuyển quốc tế. Quý khách <strong>không phải thanh toán thêm bất kỳ phụ phí ẩn hay tiền cân nặng nào khác</strong>.</li>
+                  <li><strong>Tỷ giá Won (KRW):</strong> Áp dụng theo tỷ giá được cập nhật tại thời điểm đặt hàng.</li>
+                  <li><strong>Công thức tính giá trọn gói về tay:</strong> <code>Giá về tay (VNĐ) = Giá Won × Tỷ giá KRW × (1 + tỷ lệ phí dịch vụ)</code>.</li>
+                  <li><strong>Thanh toán 1 lần duy nhất:</strong> Giá về tay hiển thị trên web đã bao gồm 100% tiền hàng, phí dịch vụ, đóng gói 3 lớp và toàn bộ vận chuyển. Quý khách <strong>không phải thanh toán thêm bất kỳ phụ phí ẩn hay tiền cân nặng nào khác</strong>.</li>
                 </ul>
               </div>
 
               <div style={{ background: 'var(--bg-subtle-purple, #F9FAFB)', padding: '18px', borderRadius: '10px', border: '1px solid var(--border-color, #E5E7EB)' }}>
                 <h3 style={{ fontSize: '0.98rem', fontWeight: 700, color: 'var(--text-dark, #111827)', marginBottom: '4px' }}>3. Thời gian giao hàng (Hàn Quốc ✈️ Việt Nam)</h3>
                 <p style={{ margin: 0, color: 'var(--text-muted)' }}>
-                  - <strong>100% Vận chuyển đường bay chuyên tuyến (Incheon ✈️ Hà Nội / TP.HCM):</strong> Thời gian từ <strong>10 - 20 ngày làm việc</strong> kể từ khi xuất kho Seoul.<br />
+                  - <strong>100% Vận chuyển đường bay chuyên tuyến (Incheon ✈️ Hà Nội / TP.HCM):</strong> Thời gian <strong>10–20 ngày làm việc kể từ khi xuất kho Seoul</strong>.<br />
                   - <strong>Bảo toàn chất lượng:</strong> TAVY Korea chỉ vận chuyển đường bay nhanh để bảo quản tối ưu chất lượng mỹ phẩm và thực phẩm chức năng, tuyệt đối không đi đường biển nóng ẩm.
                 </p>
               </div>
@@ -291,7 +291,7 @@ export default function PolicyPage() {
                 Quy trình cọc & Thanh toán trọn gói 1 lần:
               </h3>
               <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', fontSize: '0.88rem', color: 'var(--text-muted, #4B5563)', lineHeight: '1.55' }}>
-                <div>• <strong>Thanh toán cọc 100%:</strong> Quý khách đặt cọc 100% giá trị đơn hàng để TAVY tiến hành mua trực tiếp tại Store Hàn Quốc.</div>
+                <div>• <strong>Thanh toán cọc 100%:</strong> Quý khách đặt cọc 100% tổng giá về tay (đã gồm vận chuyển) để TAVY tiến hành mua trực tiếp tại Store Hàn Quốc.</div>
                 <div>• <strong>Trọn gói 1 lần - Không phát sinh chi phí:</strong> Giá thanh toán đã bao gồm toàn bộ tiền hàng, công mua hộ, đóng gói và cước bay về tận tay quý khách tại Việt Nam. Khi nhận hàng, quý khách <strong>không cần phải thanh toán thêm bất kỳ khoản phụ phí nào khác</strong>.</div>
               </div>
             </div>

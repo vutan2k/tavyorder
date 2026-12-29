@@ -3,7 +3,7 @@ import {
   Search,
   CreditCard,
   CheckCircle2,
-  Video,
+  Camera,
   PackageCheck,
   Plane,
   ShieldCheck,
@@ -34,8 +34,8 @@ export const ORDER_WORKFLOW_STEPS = [
   {
     step: 4,
     title: 'Mua Hàng',
-    desc: 'Nhân viên TAVY trực tiếp đến Store Olive Young / mua Online tại Hàn Quốc. Quay video thực tế gửi khách xem.',
-    icon: Video
+    desc: 'Nhân viên TAVY trực tiếp đến Store Olive Young / mua Online tại Hàn Quốc. Gửi khách ảnh hóa đơn/ảnh chứng từ mua hàng thực tế.',
+    icon: Camera
   },
   {
     step: 5,
@@ -46,7 +46,7 @@ export const ORDER_WORKFLOW_STEPS = [
   {
     step: 6,
     title: 'Gửi Hàng Bay Về Việt Nam',
-    desc: 'Hàng được vận chuyển bằng đường bay chuyên tuyến Incheon ✈️ Hà Nội / TP.HCM trong 10-20 ngày làm việc.',
+    desc: 'Hàng được vận chuyển bằng đường bay chuyên tuyến Incheon ✈️ Hà Nội / TP.HCM trong 10–20 ngày làm việc kể từ khi xuất kho Seoul.',
     icon: Plane
   },
   {

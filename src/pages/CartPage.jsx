@@ -456,7 +456,7 @@ export default function CartPage() {
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '5px', color: 'var(--text-muted)' }}>
                   <div>• <strong>Giá tại Hàn (Won ₩):</strong> Giá gốc niêm yết tại Store Olive Young / Hàn Quốc.</div>
                   <div>• <strong>Giá VNĐ về tay:</strong> Đã bao gồm tiền hàng gốc, tỷ giá và phí dịch vụ trọn gói (toàn bộ tiền vận chuyển 2 đầu đã nằm tất cả trong phí dịch vụ, quý khách chỉ thanh toán 1 lần duy nhất).</div>
-                  <div>• <strong>Thời gian giao hàng:</strong> 10 - 20 ngày làm việc (gom chuyến bay quốc tế định kỳ từ Hàn Quốc).</div>
+                  <div>• <strong>Thời gian giao hàng:</strong> 10–20 ngày làm việc kể từ khi xuất kho Seoul.</div>
                 </div>
               </div>
             </div>

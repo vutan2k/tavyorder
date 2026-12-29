@@ -27,7 +27,7 @@ export const CHATBOT_QUICK_ACTIONS = [
   {
     id: 'faq_workflow',
     label: 'Quy trình 8 bước',
-    shortLabel: '8 Bước POV',
+    shortLabel: '8 Bước Mua Hộ',
     icon: 'Plane',
     color: '#0284C7',
     bgColor: '#F0F9FF',
@@ -76,11 +76,11 @@ export const CHATBOT_REPLIES = {
   workflow_8steps: {
     title: '🛡️ Quy trình 8 bước mua hàng minh bạch tại TAVY Korea:',
     text: `1. Khách chọn hàng hoặc gửi link Olive Young / Musinsa.
-2. Khách cọc 100% tiền hàng qua VietQR hoặc Woori Bank.
+2. Khách cọc 100% tổng giá về tay qua VietQR hoặc Woori Bank.
 3. Admin duyệt đơn & lên lịch mua tại Hàn.
-4. Mua hàng trực tiếp tại Store Hàn (Có Video POV quầy).
+4. Mua hàng trực tiếp tại Store Hàn (Có ảnh hóa đơn/ảnh chứng từ).
 5. Đóng kiện tại kho Seoul (Bọc 3 lớp chống sốc).
-6. Bay Air Incheon ✈️ VN trong 10-20 ngày làm việc (Có mã AWB).
+6. Bay Air Incheon ✈️ VN trong 10–20 ngày làm việc kể từ khi xuất kho Seoul (Có mã AWB).
 7. Thông quan hải quan và chuyển về kho nội địa.
 8. Giao hàng tận tay khách hàng & hoàn tất.`,
     suggestedActions: ['lookup_order', 'faq_refund', 'open_facebook']
@@ -88,9 +88,10 @@ export const CHATBOT_REPLIES = {
 
   pricing_rate: {
     title: '💵 Cách tính giá về tay & Tỷ giá Won:',
-    text: `• Công thức: Giá về tay = (Giá Won x Tỷ giá KRW) + Phí dịch vụ (nếu có) + Cước vận chuyển.
-• Tỷ giá tham khảo: 19.0 - 20.0 VNĐ / Won (cập nhật realtime theo biến động thị trường).
-• Cước bay Air Hàn - Việt: An toàn trong 10-20 ngày làm việc.`,
+    text: `• Công thức: Giá về tay = Giá Won × Tỷ giá KRW × (1 + tỷ lệ phí dịch vụ).
+• Giá về tay đã bao gồm toàn bộ vận chuyển, không phát sinh phí ship riêng.
+• Tỷ giá KRW và tỷ lệ phí dịch vụ được áp dụng theo thông tin hiển thị tại thời điểm đặt hàng.
+• Thời gian giao hàng dự kiến: 10–20 ngày làm việc kể từ khi xuất kho Seoul.`,
     suggestedActions: ['consult_product', 'faq_payment', 'open_facebook']
   },
 

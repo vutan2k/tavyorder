@@ -27,7 +27,11 @@ test('[F8-1] Chatbot Quick Actions contain essential modules and minimalist meta
 test('[F8-2] FAQ Replies contain correct 8-step transparency data and bank info', () => {
   // 8 Steps
   assertContains(CHATBOT_REPLIES.workflow_8steps.text, '1.', 'Must explain step 1');
-  assertContains(CHATBOT_REPLIES.workflow_8steps.text, 'POV', 'Must mention Video POV');
+  assertContains(CHATBOT_REPLIES.workflow_8steps.text, 'ảnh hóa đơn/ảnh chứng từ', 'Must mention purchase photo evidence');
+  assertContains(CHATBOT_REPLIES.workflow_8steps.text, '100% tổng giá về tay', 'Must state full delivered-price deposit');
+  assertContains(CHATBOT_REPLIES.workflow_8steps.text, '10–20 ngày làm việc kể từ khi xuất kho Seoul', 'Must state the verified shipping window');
+  assertContains(CHATBOT_REPLIES.pricing_rate.text, 'không phát sinh phí ship riêng', 'Must not charge a separate shipping fee');
+  assert(!CHATBOT_REPLIES.workflow_8steps.text.includes('Video POV'), 'Must not promise unsupported proof videos');
   assertContains(CHATBOT_REPLIES.workflow_8steps.text, '8.', 'Must explain step 8');
 
   // Payment

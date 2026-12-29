@@ -88,19 +88,19 @@ export default function ChatbotAssistant() {
 
     if (matchedProducts.length > 0) {
       const prod = matchedProducts[0];
-      return `Dựa trên nhu cầu của bạn, mình đề xuất sản phẩm cực hot: **${prod.name}** của thương hiệu *${prod.brand}*.\n\n✨ **Công dụng chính:** ${prod.description}\n💰 **Giá tham khảo tại Hàn Quốc:** ₩${prod.foreignPrice.toLocaleString()} (~${(prod.foreignPrice * 19.5).toLocaleString()}đ).\n\nBạn có muốn đặt mua sản phẩm này không?`;
+      return `Dựa trên nhu cầu của bạn, mình đề xuất sản phẩm: **${prod.name}** của thương hiệu *${prod.brand}*.\n\n✨ **Công dụng chính:** ${prod.description}\n💰 **Giá tham khảo tại Hàn Quốc:** ₩${prod.foreignPrice.toLocaleString()} (giá VNĐ được tính theo tỷ giá và tỷ lệ phí dịch vụ áp dụng tại thời điểm đặt hàng).\n\nBạn có muốn đặt mua sản phẩm này không?`;
     }
 
     // 2. Shipping or general order queries
     if (q.includes('ship') || q.includes('vận chuyển') || q.includes('phí') || q.includes('cước') || q.includes('bao lâu')) {
-      return `✈️ **Thông tin vận chuyển tại TAVY KOREA:**\n- Hàng bay Air trực tiếp từ Seoul về Việt Nam từ **10 - 20 ngày làm việc**.\n- Giá về tay đã bao gồm trọn gói tiền hàng, phí dịch vụ và cước vận chuyển Air, không phát sinh thêm.\n- Bạn có thể theo dõi tiến độ bay thực tế của đơn hàng tại tab **Đơn của tôi** sau khi đặt hàng.`;
+      return `✈️ **Thông tin vận chuyển tại TAVY KOREA:**\n- Thời gian giao hàng dự kiến: **10–20 ngày làm việc kể từ khi xuất kho Seoul**.\n- Giá về tay = Giá Won × tỷ giá KRW × (1 + tỷ lệ phí dịch vụ), đã bao gồm toàn bộ vận chuyển và không phát sinh phí ship riêng.\n- Bạn có thể theo dõi tiến độ bay thực tế của đơn hàng tại tab **Đơn của tôi** sau khi đặt hàng.`;
     }
 
     if (q.includes('thanh toán') || q.includes('cọc') || q.includes('chuyển khoản') || q.includes('bank')) {
-      return `💳 **Chính sách thanh toán:**\n- TAVY yêu cầu đặt cọc **100%** giá trị đơn hàng trước khi mua.\n- Bạn có thể chuyển khoản bằng quét mã **VietQR (MB Bank)** nhanh chóng hoặc chuyển khoản ngân hàng **Woori Bank (Hàn Quốc)** nếu thanh toán bằng Won.`;
+      return `💳 **Chính sách thanh toán:**\n- TAVY yêu cầu đặt cọc **100% tổng giá về tay** trước khi mua.\n- Bạn có thể chuyển khoản bằng quét mã **VietQR (MB Bank)** nhanh chóng hoặc chuyển khoản ngân hàng **Woori Bank (Hàn Quốc)** nếu thanh toán bằng Won.`;
     }
 
-    return `Cảm ơn câu hỏi của bạn! Mình khuyên bạn nên xem qua dòng sản phẩm dưỡng ẩm **Torriden Low Molecular Hyaluronic Acid** hoặc nước hoa hồng **Anua Heartleaf 77%** cực kỳ lành tính và đang bán chạy số 1 tại Olive Young Seoul lúc này. Bạn có muốn mình tư vấn kỹ hơn về loại da của bạn không?`;
+    return `Cảm ơn câu hỏi của bạn! Mình khuyên bạn nên xem qua dòng sản phẩm dưỡng ẩm **Torriden Low Molecular Hyaluronic Acid** hoặc nước hoa hồng **Anua Heartleaf 77%** trong danh mục để tham khảo. Bạn có muốn mình tư vấn kỹ hơn về loại da của bạn không?`;
   };
 
   const handleSendMessage = async (e) => {
@@ -127,8 +127,8 @@ Nhiệm vụ của bạn:
 1. Trả lời bằng tiếng Việt tự nhiên, thân thiện, sử dụng các emoji phù hợp.
 2. Tư vấn sản phẩm phù hợp cho khách hàng dựa trên danh mục sản phẩm của cửa hàng dưới đây:
 ${JSON.stringify(OLIVE_YOUNG_CATALOG.map(p => ({ name: p.name, brand: p.brand, category: p.category, price: p.foreignPrice, desc: p.description })))}
-3. Khi giới thiệu sản phẩm, hãy nói rõ thương hiệu, công dụng chính và giá tiền (cả Won và VND quy đổi x19.5).
-4. Giá về tay đã bao gồm trọn gói tiền hàng, phí dịch vụ và cước vận chuyển Air Hàn - Việt (không tính thêm phí ship theo kg), thời gian bay khoảng 10-20 ngày. Yêu cầu cọc 100% giá trị đơn hàng, chuyển khoản ngân hàng Việt Nam hoặc Woori Bank Hàn Quốc.
+3. Khi giới thiệu sản phẩm, hãy nói rõ thương hiệu, công dụng chính và giá Won; nếu không có tỷ giá và tỷ lệ phí dịch vụ hiện hành, dẫn khách xem giá về tay trên website thay vì tự tính hoặc đoán giá VNĐ.
+4. Giá về tay = Giá Won × tỷ giá KRW × (1 + tỷ lệ phí dịch vụ); giá này đã bao gồm toàn bộ vận chuyển, không tính thêm phí ship theo kg. Thời gian giao hàng dự kiến 10–20 ngày làm việc kể từ khi xuất kho Seoul. Yêu cầu cọc 100% tổng giá về tay, chuyển khoản ngân hàng Việt Nam hoặc Woori Bank Hàn Quốc.
 Hãy trả lời ngắn gọn, tập trung và thu hút khách hàng đặt hàng.`;
 
         const response = await fetch(

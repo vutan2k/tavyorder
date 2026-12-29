@@ -164,14 +164,19 @@ const inHub = (p, hub) => {
   return (vi && hub.cats.includes(vi)) || (cat && hub.catIds.includes(cat));
 };
 
+// Static catalog is a snapshot, not the live checkout price. Never invent a rate or fee.
 const priceOf = (p) => {
+  if (p.priceVnd == null || p.appliedKrwRate == null || p.appliedServiceFeePercent == null
+      || String(p.appliedServiceFeePercent).trim() === '') return null;
   const v = Number(p.priceVnd);
-  if (v > 0) return v;
-  const won = Number(p.foreignPrice ?? p.salePrice ?? p.priceKrw ?? p.priceWon ?? p.price) || 0;
-  const rate = Number(p.appliedKrwRate) || 20;
-  const fee = Number(p.appliedServiceFeePercent) || 30;
-  return Math.round(won * rate * (1 + fee / 100));
+  const rate = Number(p.appliedKrwRate);
+  const fee = Number(p.appliedServiceFeePercent);
+  return Number.isFinite(v) && v > 0 && Number.isFinite(rate) && rate > 0
+    && Number.isFinite(fee) && fee >= 0 ? v : null;
 };
+const staticPriceLabel = (price) => price == null
+  ? 'Xem giá về tay hiện tại trên website'
+  : `Khoảng ${price.toLocaleString('vi-VN')} đ (tham khảo)`;
 
 for (const p of products) {
   if (!p || (!p.goodsNo && !p.id && !p.name)) continue;
@@ -181,20 +186,9 @@ for (const p of products) {
 
   // Dynamic price calculation respecting Firestore live rates
   const won = Number(p.foreignPrice ?? p.salePrice ?? p.priceKrw ?? p.priceWon ?? p.price) || 0;
-  let priceVnd = p.priceVnd;
-  if (!priceVnd || priceVnd <= 0) {
-    const rate = Number(p.appliedKrwRate) || 20;
-    const fee = Number(p.appliedServiceFeePercent) || 30;
-    priceVnd = Math.round((won * rate * (1 + fee / 100)) / 1000) * 1000;
-  }
-
-  let originalPriceVnd = p.originalPriceVnd;
-  const origWon = Number(p.originalPrice || p.originPrice || p.origin_price_krw) || 0;
-  if (!originalPriceVnd && origWon > 0) {
-    const rate = Number(p.appliedKrwRate) || 20;
-    const fee = Number(p.appliedServiceFeePercent) || 30;
-    originalPriceVnd = Math.round((origWon * rate * (1 + fee / 100)) / 1000) * 1000;
-  }
+  const priceVnd = priceOf(p);
+  const originalPriceVnd = priceVnd != null && Number(p.originalPriceVnd) > priceVnd
+    ? Number(p.originalPriceVnd) : null;
 
   const productName = p.name_vi || p.name;
   const brandName = p.brand_vi || p.brand || 'Olive Young';
@@ -202,7 +196,7 @@ for (const p of products) {
   const rankLabel = p.rank ? `[Top ${p.rank} Olive Young] ` : '';
   const pageTitle = `${rankLabel}${productName} - Mua Hộ Olive Young | TAVY KOREA`;
   
-  const rawDesc = p.description || `Mua hộ ${productName} (${brandName}) chính hãng trực tiếp từ Olive Young Hàn Quốc với quy trình Order 8 Bước Minh Bạch. Giao tận nơi 3-5 ngày qua TAVY KOREA.`;
+  const rawDesc = p.description || `Mua hộ ${productName} (${brandName}) chính hãng trực tiếp từ Olive Young Hàn Quốc với quy trình Order 8 Bước Minh Bạch. Giao hàng dự kiến 10–20 ngày làm việc kể từ khi xuất kho Seoul.`;
   const descWithName = rawDesc.includes(productName) ? rawDesc : `${productName}. ${rawDesc}`;
   const cleanDesc = descWithName.replace(/\s+/g, ' ').slice(0, 160).trim();
 
@@ -230,12 +224,11 @@ for (const p of products) {
           name: brandName
         },
         category: p.category_vi || p.category || 'Mỹ phẩm Hàn Quốc',
-        offers: {
+        ...(priceVnd != null ? { offers: {
           '@type': 'Offer',
           url: productUrl,
           priceCurrency: 'VND',
           price: priceVnd,
-          priceValidUntil: '2027-12-31',
           availability: p.is_sold_out || p.isSoldOut ? 'https://schema.org/OutOfStock' : 'https://schema.org/InStock',
           itemCondition: 'https://schema.org/NewCondition',
           seller: {
@@ -243,7 +236,7 @@ for (const p of products) {
             name: 'TAVY KOREA',
             url: BASE_DOMAIN
           }
-        }
+        } } : {})
       },
       {
         '@type': 'BreadcrumbList',
@@ -341,9 +334,9 @@ ${safeJsonLdStringify(schemaProduct)}
             <span style="font-size:0.85rem;font-weight:bold;color:#7A4B9E;text-transform:uppercase;">${escapeHtml(brandName)}</span>
             <h1 style="font-size:1.6rem;font-weight:800;color:#111827;margin:8px 0 16px;line-height:1.3;">${escapeHtml(productName)}</h1>
             <div style="background:#FFF;padding:16px;border-radius:10px;border:1px solid #E5E7EB;margin-bottom:16px;">
-              <div style="font-size:1.8rem;font-weight:800;color:#C5A059;">${priceVnd.toLocaleString('vi-VN')} đ</div>
-              ${originalPriceVnd > priceVnd ? `<div style="text-decoration:line-through;color:#9CA3AF;font-size:0.95rem;">${originalPriceVnd.toLocaleString('vi-VN')} đ</div>` : ''}
-              <div style="font-size:0.8rem;color:#6B7280;margin-top:4px;">Giá niêm yết Olive Young: ${won.toLocaleString()} KRW (Quy trình 8 Bước Minh Bạch)</div>
+              <div style="font-size:1.8rem;font-weight:800;color:#C5A059;">${staticPriceLabel(priceVnd)}</div>
+              ${originalPriceVnd != null && originalPriceVnd > priceVnd ? `<div style="text-decoration:line-through;color:#9CA3AF;font-size:0.95rem;">${originalPriceVnd.toLocaleString('vi-VN')} đ</div>` : ''}
+              <div style="font-size:0.8rem;color:#6B7280;margin-top:4px;">Giá Hàn tham khảo: ${won.toLocaleString()} KRW (Quy trình 8 Bước Minh Bạch)</div>
             </div>
             <div style="margin-top:16px;color:#374151;line-height:1.6;">
               <h2 style="font-size:1.1rem;font-weight:700;margin-bottom:8px;">Mô tả sản phẩm &amp; Công dụng</h2>
@@ -418,7 +411,7 @@ for (const hub of HUBS) {
       <div style="padding:10px 12px 14px;">
         <div style="font-size:0.7rem;font-weight:700;color:#7A4B9E;text-transform:uppercase;margin-bottom:4px;">${escapeHtml(brand)}</div>
         <div style="font-size:0.85rem;font-weight:600;color:#111827;line-height:1.4;min-height:36px;">${escapeHtml(name)}</div>
-        <div style="margin-top:8px;font-size:0.95rem;font-weight:800;color:#C5A059;">${price.toLocaleString('vi-VN')} đ</div>
+        <div style="margin-top:8px;font-size:0.95rem;font-weight:800;color:#C5A059;">${staticPriceLabel(price)}</div>
       </div>
     </a>`;
   }).join('');
@@ -488,7 +481,7 @@ ${safeJsonLdStringify(schema)}
       <div style="margin:18px 0 10px;">${hubLinks}</div>
       <div style="font-size:0.85rem;color:#6B7280;margin-bottom:14px;">${items.length} sản phẩm</div>
       <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:14px;">${cards}</div>
-      <p style="margin-top:28px;font-size:0.85rem;color:#6B7280;">Giá hiển thị là giá về tay tại Việt Nam, tính theo tỷ giá và phí dịch vụ cập nhật. Xem thêm <a href="/policy" style="color:#7A4B9E;">chính sách order hộ</a>.</p>
+      <p style="margin-top:28px;font-size:0.85rem;color:#6B7280;">Giá tĩnh chỉ để tham khảo. Xem giá về tay hiện hành trên trang sản phẩm hoặc giỏ hàng. Xem thêm <a href="/policy" style="color:#7A4B9E;">chính sách order hộ</a>.</p>
     </div>
   </div>`;
   html = html.replace('<div id="root"></div>', () => body);
@@ -530,11 +523,11 @@ let llmsFullContent = `# TAVY KOREA - Danh Mục Toàn Bộ Sản Phẩm Mua H�
 > Dữ liệu trích xuất tự động cho các mô hình AI (ChatGPT, Perplexity, Claude, Gemini) để tra cứu, trích dẫn và gợi ý sản phẩm.
 
 - Website: ${BASE_DOMAIN}
-- Hotline/Zalo: 0865868247
+- Hotline/Zalo: 0935861690
 - Fanpage: https://www.facebook.com/122098145037531964
 - Tổng số sản phẩm trong cơ sở dữ liệu: ${llmsFullProducts.length}
 
-## Bảng Danh Sách Sản Phẩm (Kèm Giá Won & Giá VND Về Tay)
+## Bảng Danh Sách Sản Phẩm (Kèm giá Won tham khảo và giá VND nếu có dữ liệu)
 `;
 
 for (const it of llmsFullProducts) {
@@ -542,7 +535,7 @@ for (const it of llmsFullProducts) {
   llmsFullContent += `- **${rankStr}${it.name}**
   - Thương hiệu: ${it.brand} | Phân loại: ${it.category}
   - Mã hàng (goodsNo): ${it.goodsNo}
-  - Giá Olive Young: ${it.price_krw.toLocaleString('vi-VN')} KRW (~${it.price_vnd.toLocaleString('vi-VN')} đ)
+  - Giá Hàn tham khảo: ${it.price_krw.toLocaleString('vi-VN')} KRW; ${staticPriceLabel(it.price_vnd)}
   - Link chi tiết: ${it.url}\n\n`;
 }
 
