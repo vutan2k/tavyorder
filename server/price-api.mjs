@@ -123,6 +123,9 @@ async function drainRefresh() {
         const val = d.ok ? d : { ...d, ok: false, error: 'discontinued' };
         cache.set(key, { at: Date.now(), data: val });
         batch.push({ key, data: val });
+        // Sweep cũng phải đồng bộ products (status + options), không chỉ mirror giá:
+        // nếu thiếu, SKU không có khách xem sẽ giữ option/status cũ hàng tuần.
+        if (val.ok) syncProductFromLive(key, val).catch(() => {});
         if (batch.length >= 25) { saveCache(); mirrorPrices(batch.splice(0)).catch(() => {}); }
       }
     }
