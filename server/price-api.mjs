@@ -10,7 +10,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fetchOY, fetchMall, oyStats, oyWorkerInfo, closeBrowser, closeOyWorker } from './lib/scrapers.mjs';
 import { mirrorPrices } from './lib/mirror.mjs';
-import { syncProductFromLive } from './lib/catalog-sync.mjs';
+import { syncProductFromLive, markDiscontinued } from './lib/catalog-sync.mjs';
 
 const PORT = Number(process.env.PRICE_API_PORT || 8787);
 const CACHE_TTL_MS = Number(process.env.PRICE_CACHE_TTL_MS || 5 * 60 * 1000); // 5 phút: khách mở trang là refresh nền
@@ -126,6 +126,7 @@ async function drainRefresh() {
         // Sweep cũng phải đồng bộ products (status + options), không chỉ mirror giá:
         // nếu thiếu, SKU không có khách xem sẽ giữ option/status cũ hàng tuần.
         if (val.ok) syncProductFromLive(key, val).catch(() => {});
+        else if (d.discontinued) markDiscontinued(g).catch(() => {});
         if (batch.length >= 25) { saveCache(); mirrorPrices(batch.splice(0)).catch(() => {}); }
       }
     }
@@ -162,6 +163,7 @@ function refreshInBackground(key, item) {
       cache.set(key, { at: Date.now(), data: { ...data, ok: false, error: 'discontinued' } });
       saveCache();
       mirrorPrices([{ key, data: { ...data, ok: false, error: 'discontinued' } }]).catch(() => {});
+      if (key.startsWith('oy:')) markDiscontinued(key.slice(3)).catch(() => {});
     } else if (data?.status === 429) {
       console.warn(`[price-api] refresh 429 ${key}`);
     }

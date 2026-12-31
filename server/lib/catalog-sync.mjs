@@ -248,7 +248,9 @@ export async function syncProductFromLive(key, data) {
     // Đồng bộ tồn kho cấp sản phẩm theo live: mọi phân loại hết hàng → out_of_stock,
     // còn ít nhất một phân loại mua được → available. Chỉ đổi giữa 2 trạng thái này,
     // không đụng archived/draft.
-    const liveAllSold = options.length > 0 && options.every((o) => o.is_sold_out);
+    const liveAllSold = options.length > 0
+      ? options.every((o) => o.is_sold_out)
+      : Boolean(data.soldOut);
     if (p.status === 'available' || p.status === 'out_of_stock') {
       const nextStatus = liveAllSold ? 'out_of_stock' : 'available';
       if (p.status !== nextStatus) patch.status = nextStatus;
@@ -269,4 +271,30 @@ export async function syncProductFromLive(key, data) {
 export async function syncMany(items) {
   for (const it of items) await syncProductFromLive(it.key, it.data);
   return true;
+}
+
+// OY báo ngừng bán: khách vẫn thấy giá cũ và đặt được nếu không khoá.
+// Đánh dấu out_of_stock + is_sold_out; job archive 12h sẽ chuyển archived sau.
+export async function markDiscontinued(goodsNo) {
+  const store = init();
+  if (!store) return false;
+  try {
+    const ref = store.collection('products').doc(goodsNo);
+    const snap = await ref.get();
+    if (!snap.exists) return false;
+    const p = snap.data() || {};
+    if (p.status === 'archived' || p.isActive === false) return false;
+    if (p.status === 'out_of_stock' && (p.is_sold_out || p.isSoldOut)) return false;
+    await ref.update({
+      status: 'out_of_stock',
+      is_sold_out: true,
+      isSoldOut: true,
+      discontinuedAt: new Date().toISOString(),
+    });
+    console.log(`[catalog-sync] ${goodsNo} discontinued -> out_of_stock`);
+    return true;
+  } catch (e) {
+    console.warn('[catalog-sync] discontinued failed:', String(e.message || e).slice(0, 120));
+    return false;
+  }
 }
