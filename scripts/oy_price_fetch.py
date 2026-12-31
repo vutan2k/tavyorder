@@ -165,6 +165,11 @@ def fetch(goods_no: str, session=None, warmup=True, retry_429=True) -> dict:
     if not opts:
         opts = _detail_options(s, goods_no)
 
+    # soldOut cấp sản phẩm phải suy từ TOÀN BỘ phân loại: sản phẩm hết hàng vẫn có giá
+    # (regex 품절 chỉ đúng khi giá bị ẩn), nên logic cũ trả false sai cho SKU sold-out.
+    if opts:
+        sold_out = all(bool(o.get("s")) for o in opts)
+
     return {
         "ok": True,
         "source": "oliveyoung",

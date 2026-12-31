@@ -128,6 +128,32 @@ export function mapOptions(dbOptions, liveOptions) {
     o.synced_at = new Date().toISOString();
   });
 
+  // Bổ sung phân loại mới chỉ có trên live (DB chưa từng có) — nếu bỏ qua, web thiếu
+  // option mới và khách không mua được. Tên Hàn giữ nguyên làm fallback hiển thị.
+  for (let idx = 0; idx < liveOptions.length; idx++) {
+    if (used.has(idx)) continue;
+    const x = liveOptions[idx] || {};
+    const no = String(x.o || '').trim();
+    if (no && opts.some((o) => String(o.live_option_no || '').trim() === no)) continue;
+    const nm = String(x.n || '').trim();
+    opts.push({
+      name_kr: nm,
+      name: nm,
+      name_vi: nm,
+      price_krw: Number(x.p),
+      origin_price_krw: Number(x.op) || null,
+      price_vnd: vndFor(x.p, ratesGlobal),
+      is_sold_out: Boolean(x.s),
+      isSoldOut: Boolean(x.s),
+      isAvailable: true,
+      live_option_no: no,
+      match_type: 'new',
+      live_missing: false,
+      synced_at: new Date().toISOString(),
+    });
+    matched++;
+  }
+
   return { options: opts, matched };
 }
 
@@ -199,6 +225,17 @@ export async function syncProductFromLive(key, data) {
         }
         console.log(`[catalog-sync] updated image for ${goodsNo}: ${liveImg}`);
       }
+    }
+
+    // Đồng bộ tồn kho cấp sản phẩm theo live: mọi phân loại hết hàng → out_of_stock,
+    // còn ít nhất một phân loại mua được → available. Chỉ đổi giữa 2 trạng thái này,
+    // không đụng archived/draft.
+    const liveAllSold = options.length > 0 && options.every((o) => o.is_sold_out);
+    if (p.status === 'available' || p.status === 'out_of_stock') {
+      const nextStatus = liveAllSold ? 'out_of_stock' : 'available';
+      if (p.status !== nextStatus) patch.status = nextStatus;
+      if (Boolean(p.is_sold_out) !== liveAllSold) patch.is_sold_out = liveAllSold;
+      if (Boolean(p.isSoldOut) !== liveAllSold) patch.isSoldOut = liveAllSold;
     }
 
     if (!Object.keys(patch).length) return false;
