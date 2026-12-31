@@ -134,7 +134,25 @@ export function mapOptions(dbOptions, liveOptions) {
     if (used.has(idx)) continue;
     const x = liveOptions[idx] || {};
     const no = String(x.o || '').trim();
-    if (no && opts.some((o) => String(o.live_option_no || '').trim() === no)) continue;
+    // Option cũ từng bị đánh dấu missing nhưng nay OY dùng lại đúng optionNumber
+    // (OY hay đánh số lại toàn bộ) → hồi sinh tại chỗ thay vì tạo bản trùng số.
+    const stale = opts.find((o) => o.live_missing && no && String(o.live_option_no || '').trim() === no);
+    if (stale) {
+      stale.price_krw = Number(x.p);
+      stale.origin_price_krw = Number(x.op) || stale.origin_price_krw || null;
+      stale.price_vnd = vndFor(x.p, ratesGlobal);
+      stale.is_sold_out = Boolean(x.s);
+      stale.isSoldOut = Boolean(x.s);
+      stale.isAvailable = true;
+      stale.live_missing = false;
+      stale.match_type = 'remap';
+      stale.synced_at = new Date().toISOString();
+      delete stale.unavailableReason;
+      used.add(idx);
+      matched++;
+      continue;
+    }
+    if (no && opts.some((o) => !o.live_missing && String(o.live_option_no || '').trim() === no)) continue;
     const nm = String(x.n || '').trim();
     opts.push({
       name_kr: nm,
