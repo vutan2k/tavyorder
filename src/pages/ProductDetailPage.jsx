@@ -323,11 +323,6 @@ export default function ProductDetailPage() {
   const calculatedVnd = priceInVnd(effectiveWonPrice);
   const calculatedOriginalVnd = effectiveOriginalWon > 0 ? priceInVnd(effectiveOriginalWon) : 0;
   const hasDiscount = calculatedOriginalVnd > calculatedVnd;
-  const liveAgeText = liveOk
-    ? (live.ageSec && live.ageSec > 60
-        ? `Cập nhật ${Math.floor(live.ageSec / 60)} phút trước`
-        : 'Vừa cập nhật')
-    : '';
 
   // Xử lý danh sách ảnh
   const defaultProductImage = useMemo(() => {
@@ -721,15 +716,6 @@ export default function ProductDetailPage() {
                     )}
                   </div>
                 </>
-              )}
-
-              {liveOk && !soldOutNow && (
-                <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '0.74rem', color: liveAppliesToActive ? '#059669' : 'var(--text-light, #71717A)', marginTop: '8px' }}>
-                  <span style={{ width: '6px', height: '6px', borderRadius: '50%', backgroundColor: liveAppliesToActive ? '#10B981' : 'var(--text-light, #A1A1AA)', display: 'inline-block' }} />
-                  {liveAppliesToActive
-                    ? `Giá trực tiếp · ${liveAgeText}`
-                    : `Giá theo phân loại đã chọn · ${liveAgeText || 'vừa cập nhật'}`}
-                </div>
               )}
 
               {liveOk && priceSoldOut && (
