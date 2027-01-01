@@ -10,13 +10,25 @@ import random
 import re
 import sys
 import time
+from urllib.parse import urlencode
 
 from curl_cffi import requests
 
 COOKIE_FILE = os.path.expanduser("~/.cache/tavy/oy_cookies.json")
 WARMUP_URL = "https://www.oliveyoung.co.kr/store/main/main.do"
 BASE = "https://www.oliveyoung.co.kr/store/goods/getGoodsDetail.do?goodsNo="
+SEARCH_API = "https://www.oliveyoung.co.kr/store/search/NewMainSearchApi.do"
+SEARCH_PAGE = "https://www.oliveyoung.co.kr/store/search/getSearchMain.do"
 HDR = {"Accept-Language": "ko-KR,ko;q=0.9", "Referer": WARMUP_URL}
+SEARCH_HDR = {
+    "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36",
+    "Accept": "application/json, text/javascript, */*; q=0.01",
+    "X-Requested-With": "XMLHttpRequest",
+    "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8",
+    "Origin": "https://www.oliveyoung.co.kr",
+    "Referer": SEARCH_PAGE,
+    "Accept-Language": "ko-KR,ko;q=0.9",
+}
 
 
 def load_cookies(session):
@@ -110,6 +122,73 @@ def _detail_options(session, goods_no: str):
     return out
 
 
+def _search_payload(goods_no: str, offset: int = 0) -> str:
+    return urlencode({
+        "query": goods_no, "reQuery": "", "rt": "",
+        "collection": "OLIVE_GOODS,OLIVE_PLAN,OLIVE_EVENT,OLIVE_BRAND,OLIVE_QUICK_LINK",
+        "listnum": 24, "startCount": offset,
+        "sort": "RANK/DESC", "goods_sort": "WEIGHT/DESC,RANK/DESC",
+        "disPlayCateId": "", "cateId": "", "cateId2": "",
+        "sale_below_price": "", "sale_over_price": "",
+        "brandCheck": "", "benefitCheck": "",
+        **{f"attrCheck{i}": "" for i in range(5)},
+        "typeChk": "thum", "onlyOneBrand": "", "quickYn": "N",
+        "displayMediaTypes": "02",
+    })
+
+
+def search_fetch(goods_no: str, session=None, retry_429=False) -> dict:
+    """Lấy giá + tồn kho qua API search (JSON nhỏ) thay vì tải HTML detail 84KB.
+
+    Không trả options — dùng cho sweep giá hàng loạt; options vẫn lấy từ detail.
+    """
+    t0 = time.time()
+    s = session or requests.Session(impersonate="chrome124")
+    try:
+        r = s.post(SEARCH_API, data=_search_payload(goods_no), headers=SEARCH_HDR,
+                   allow_redirects=False, timeout=20)
+        if r.status_code == 429 and retry_429:
+            time.sleep(8)
+            r = s.post(SEARCH_API, data=_search_payload(goods_no), headers=SEARCH_HDR,
+                       allow_redirects=False, timeout=20)
+    except Exception as e:
+        return {"ok": False, "error": str(e)[:120], "goodsNo": goods_no, "ms": int((time.time() - t0) * 1000)}
+    if r.status_code != 200:
+        return {"ok": False, "status": r.status_code, "goodsNo": goods_no, "ms": int((time.time() - t0) * 1000)}
+    try:
+        payload = r.json()
+        group = next(x for x in payload["Data"] if x.get("CollName") == "OLIVE_GOODS")
+        rows = [x for x in (group.get("Result") or []) if x.get("GOODS_NO") == goods_no]
+    except Exception:
+        return {"ok": False, "error": "schema", "goodsNo": goods_no, "ms": int((time.time() - t0) * 1000)}
+    if not rows:
+        # Search không còn trả SKU = ngừng bán/ẩn (khác 429/403).
+        return {"ok": False, "error": "discontinued", "discontinued": True, "found": False,
+                "goodsNo": goods_no, "ms": int((time.time() - t0) * 1000)}
+    row = rows[0]
+    sale = row.get("SALE_PRC")
+    norm = row.get("NORM_PRC")
+    sup = row.get("SUP_PRC")
+    if not isinstance(sale, int) or sale < 0:
+        return {"ok": False, "error": "price_not_found", "goodsNo": goods_no, "ms": int((time.time() - t0) * 1000)}
+    # Trang search hiển thị giá gốc khi không giảm: SALE_PRC == NORM_PRC.
+    if row.get("DSCNT_YN") == "N" and isinstance(sup, int) and sale == norm and sup:
+        sale = sup
+    origin = sup if isinstance(sup, int) and sup > sale else None
+    return {
+        "ok": True,
+        "source": "oliveyoung-search",
+        "goodsNo": goods_no,
+        "salePrice": sale,
+        "originPrice": origin,
+        "soldOut": row.get("GOODS_SOUT_INFO") == "Y",
+        "title": (row.get("GOODS_NM") or "").strip()[:80],
+        "found": True,
+        "total": group.get("TotalCount"),
+        "ms": int((time.time() - t0) * 1000),
+    }
+
+
 def parse(html):
     sale = re.search(r'text-product-discount-price[^>]*><span>([0-9,]+)</span>', html)
     orig = re.search(r'text-product-original-price[^>]*><span>([0-9,]+)</span>', html)
@@ -192,6 +271,8 @@ def batch(gap_ms: int = 2000):
     thì 40/40 SKU OK (đo 26/11/2026). 429 giữa chừng thì nghỉ 60s rồi tiếp.
     """
     s = requests.Session(impersonate="chrome124")
+    # Search API chặn fingerprint chrome124 (403), chỉ nhận "chrome".
+    s_search = requests.Session(impersonate="chrome")
     try:
         s.get(WARMUP_URL, timeout=15, headers=HDR)
     except Exception:
@@ -199,10 +280,18 @@ def batch(gap_ms: int = 2000):
     gap = max(200, gap_ms) / 1000.0
     for line in sys.stdin:
         g = line.strip()
+        mode = "detail"
+        if g.startswith("{"):
+            try:
+                o = json.loads(g)
+                g = str(o.get("g") or o.get("goodsNo") or "").strip()
+                mode = o.get("m") or "detail"
+            except Exception:
+                continue
         if not g:
             continue
         t0 = time.time()
-        out = fetch(g, session=s, warmup=False, retry_429=False)
+        out = search_fetch(g, session=s_search, retry_429=False) if mode == "search" else fetch(g, session=s, warmup=False, retry_429=False)
         if out.get("status") == 429:
             # Session đã bị Akamai khoá: retry trên chính session này chỉ tốn 60s/SKU
             # rồi vẫn 429 (đo 6/12/2026: 29 SKU/30 phút, fail 100%).

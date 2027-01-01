@@ -101,7 +101,12 @@ function pump() {
     killWorker('timeout');
     pump();
   }, OY_REQ_TIMEOUT_MS);
-  try { oyWorker.child.stdin.write(`${job.goodsNo}\n`); }
+  try {
+    const payload = job.mode === 'search'
+      ? JSON.stringify({ g: job.goodsNo, m: 'search' })
+      : job.goodsNo;
+    oyWorker.child.stdin.write(`${payload}\n`);
+  }
   catch {
     clearTimeout(job.timer);
     oyCurrent = null;
@@ -110,9 +115,9 @@ function pump() {
   }
 }
 
-export function fetchOY(goodsNo, { priority = 0 } = {}) {
+export function fetchOY(goodsNo, { priority = 0, mode = 'detail' } = {}) {
   return new Promise((resolve) => {
-    oyQueue.push({ goodsNo, resolve, prio: priority, seq: oySeq++, timer: null });
+    oyQueue.push({ goodsNo, mode, resolve, prio: priority, seq: oySeq++, timer: null });
     pump();
   }).then((r) => {
     oyStats.requests++;

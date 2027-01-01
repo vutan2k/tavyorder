@@ -10,7 +10,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fetchOY, fetchMall, oyStats, oyWorkerInfo, closeBrowser, closeOyWorker } from './lib/scrapers.mjs';
 import { mirrorPrices } from './lib/mirror.mjs';
-import { syncProductFromLive, markDiscontinued } from './lib/catalog-sync.mjs';
+import { syncProductFromLive, syncPriceOnly, markDiscontinued } from './lib/catalog-sync.mjs';
 
 const PORT = Number(process.env.PRICE_API_PORT || 8787);
 const CACHE_TTL_MS = Number(process.env.PRICE_CACHE_TTL_MS || 5 * 60 * 1000); // 5 phút: khách mở trang là refresh nền
@@ -102,11 +102,15 @@ function keyFor(item) {
 
 // Hàng đợi sweep: chỉ 1 vòng chạy tại một thời điểm, gộp list mới vào pending.
 // Không gộp thì mỗi 45 phút lại spawn 1 vòng song song → 429 và SKU cuối không bao giờ tới lượt.
-const refreshPending = new Set();
+const refreshPending = new Map(); // goodsNo -> mode ('detail' | 'search')
 let refreshRunning = false;
 
-function queueRefresh(list) {
-  for (const g of list) refreshPending.add(g);
+function queueRefresh(list, mode = 'detail') {
+  for (const g of list) {
+    const prev = refreshPending.get(g);
+    // detail thắng search: nếu SKU đã được yêu cầu lấy options thì đừng hạ xuống search.
+    refreshPending.set(g, prev === 'detail' ? 'detail' : mode);
+  }
   if (!refreshRunning) drainRefresh();
 }
 
@@ -115,18 +119,29 @@ async function drainRefresh() {
   const batch = [];
   try {
     while (refreshPending.size) {
-      const g = refreshPending.values().next().value;
+      const g = refreshPending.keys().next().value;
+      const mode = refreshPending.get(g);
       refreshPending.delete(g);
-      const d = await fetchOY(g, { priority: 0 });
+      const d = await fetchOY(g, { priority: 0, mode });
       if (d.ok || d.discontinued) {
         const key = `oy:${g}`;
         const val = d.ok ? d : { ...d, ok: false, error: 'discontinued' };
+        const prev = cache.get(key)?.data;
         cache.set(key, { at: Date.now(), data: val });
         batch.push({ key, data: val });
         // Sweep cũng phải đồng bộ products (status + options), không chỉ mirror giá:
         // nếu thiếu, SKU không có khách xem sẽ giữ option/status cũ hàng tuần.
-        if (val.ok) syncProductFromLive(key, val).catch(() => {});
-        else if (d.discontinued) markDiscontinued(g).catch(() => {});
+        if (val.ok) {
+          if (mode === 'search') {
+            syncPriceOnly(key, val).catch(() => {});
+            // Giá/tồn kho đổi thì options có thể đã đổi theo → lấy detail để đồng bộ phân loại.
+            const changed = !prev?.ok || prev.salePrice !== val.salePrice
+              || Boolean(prev.soldOut) !== Boolean(val.soldOut);
+            if (changed) queueRefresh([g], 'detail');
+          } else {
+            syncProductFromLive(key, val).catch(() => {});
+          }
+        } else if (d.discontinued) markDiscontinued(g).catch(() => {});
         if (batch.length >= 25) { saveCache(); mirrorPrices(batch.splice(0)).catch(() => {}); }
       }
     }
@@ -304,10 +319,12 @@ const server = http.createServer(async (req, res) => {
       if (!isLoopback) return send(res, 403, { ok: false, error: 'loopback_only' });
       let body = '';
       for await (const chunk of req) body += chunk;
-      const list = [...new Set((JSON.parse(body || '{}').goodsNo || []).filter(Boolean))].slice(0, 600);
+      const payload = JSON.parse(body || '{}');
+      const list = [...new Set((payload.goodsNo || []).filter(Boolean))].slice(0, 600);
+      const mode = payload.mode === 'search' ? 'search' : 'detail';
       if (!list.length) return send(res, 400, { ok: false, error: 'goodsNo required' });
-      queueRefresh(list);
-      return send(res, 200, { ok: true, queued: list.length, pending: refreshPending.size });
+      queueRefresh(list, mode);
+      return send(res, 200, { ok: true, queued: list.length, mode, pending: refreshPending.size });
     }
 
     // Gate 2: batch verify, KHÔNG cache

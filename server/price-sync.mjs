@@ -97,7 +97,7 @@ async function sweepOY() {
   const r = await fetch(`${API}/refresh-oy`, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ goodsNo: batch }),
+    body: JSON.stringify({ goodsNo: batch, mode: 'search' }),
     signal: AbortSignal.timeout(20000),
   });
   const d = await r.json();

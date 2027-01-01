@@ -273,6 +273,56 @@ export async function syncMany(items) {
   return true;
 }
 
+// Search API chỉ trả giá + soldOut (không có options) → chỉ cập nhật giá/status,
+// tuyệt đối không đụng mảng options kẻo mapOptions đánh dấu toàn bộ là missing.
+export async function syncPriceOnly(key, data) {
+  const goodsNo = key.startsWith('oy:') ? key.slice(3) : key;
+  const run = async () => {
+    const store = init();
+    if (!store) return false;
+    const sale = Number(data.salePrice);
+    if (!sale || sale <= 0) return false;
+    let snap = await store.collection('products').doc(goodsNo).get();
+    if (!snap.exists) {
+      const byGoods = await store.collection('products').where('goodsNo', '==', goodsNo).limit(1).get();
+      if (!byGoods.empty) snap = await byGoods.docs[0].ref.get();
+    }
+    const p = snap.exists ? snap.data() : null;
+    if (!p) return false;
+    if (p.goodsNo && String(p.goodsNo) !== String(goodsNo)) return false;
+    if (p.status === 'archived' || p.isActive === false) return false;
+
+    const rates = await getRates(store);
+    const origin = Math.max(Number(data.originPrice) || 0, sale);
+    const base = {
+      foreignPrice: sale, price: sale, salePrice: sale,
+      originPrice: origin, originalPrice: origin, originalPriceWon: origin,
+      priceVnd: vndFor(sale, rates), originalPriceVnd: vndFor(origin, rates),
+      appliedKrwRate: rates.rate,
+    };
+    const patch = {};
+    for (const [k, v] of Object.entries(base)) if (Number(p[k] || 0) !== Number(v)) patch[k] = v;
+
+    const sold = Boolean(data.soldOut);
+    if (p.status === 'available' || p.status === 'out_of_stock') {
+      const nextStatus = sold ? 'out_of_stock' : 'available';
+      if (p.status !== nextStatus) patch.status = nextStatus;
+      if (Boolean(p.is_sold_out) !== sold) patch.is_sold_out = sold;
+      if (Boolean(p.isSoldOut) !== sold) patch.isSoldOut = sold;
+    }
+    if (!Object.keys(patch).length) return false;
+    patch.priceSyncedAt = new Date().toISOString();
+    await snap.ref.update(patch);
+    return true;
+  };
+  const queued = queue.then(run).catch((e) => {
+    console.warn('[catalog-sync] price-only failed:', String(e.message || e).slice(0, 120));
+    return false;
+  });
+  queue = queued.catch(() => {});
+  return queued;
+}
+
 // OY báo ngừng bán: khách vẫn thấy giá cũ và đặt được nếu không khoá.
 // Đánh dấu out_of_stock + is_sold_out; job archive 12h sẽ chuyển archived sau.
 export async function markDiscontinued(goodsNo) {
