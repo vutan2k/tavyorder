@@ -759,126 +759,43 @@ export default function ProductDetailPage() {
               )}
             </div>
 
-            {/* Chọn Phân Loại (Chuẩn Olive Young Hàn Quốc phiên dịch Tiếng Việt) */}
+            {/* Chọn phân loại — tối giản: 1 phân loại chỉ còn nhãn, nhiều phân loại dùng select gọn */}
             {hasOptions && (
-              <div style={{ marginBottom: '24px' }}>
-                <div style={{ marginBottom: '10px' }}>
-                  <label style={{ display: 'block', fontSize: '0.86rem', fontWeight: 700, color: 'var(--text-dark, #374151)' }}>
-                    Chọn phân loại ({options.length} lựa chọn)
-                    {activeOption && <span aria-live="polite" style={{ display: 'block' }}>
-                      Đang chọn #{selectedOptionIndex + 1} · {getOptionDisplayName(activeOption, selectedOptionIndex)}
-                    </span>}
-                  </label>
-                </div>
-
-                <div style={{
-                  display: 'flex',
-                  flexDirection: 'column',
-                  gap: '8px',
-                  maxHeight: options.length > 5 ? '320px' : 'none',
-                  overflowY: options.length > 5 ? 'auto' : 'visible',
-                  paddingRight: options.length > 5 ? '4px' : '0'
-                }}>
-                  {options.map((opt, oIdx) => {
-                    const isSelected = selectedOptionIndex === oIdx;
-                    const lvOpt = (() => {
-                      if (!liveOk) return null;
-                      const list = Array.isArray(live.options) ? live.options : [];
-                      if (!list.length) return null;
-                      const no = String(opt.live_option_no || '').trim();
-                      if (no) {
-                        const byNo = list.find((x) => x && String(x.o || '').trim() === no);
-                        if (byNo) return byNo;
-                      }
-                      const key = normOptName(opt.name_kr || opt.name || opt.name_vi);
-                      if (!key) return list.length === options.length ? list[oIdx] || null : null;
-                      return list.find((x) => x && normOptName(x.n) === key) || null;
-                    })();
-                    // Live là nguồn chuẩn khi khớp được phân loại (DB có thể còn trạng thái listing cũ)
-                    const isSoldOut = lvOpt ? Boolean(lvOpt.s) : Boolean(opt.is_sold_out || opt.status === 'out_of_stock');
-                    const displayName = getOptionDisplayName(opt, oIdx);
-                    const optWon = (lvOpt && Number(lvOpt.p) > 0 ? Number(lvOpt.p) : (liveOk && liveMatchedOptionIdx === oIdx ? Number(live.won) : 0)) || Number(opt.price_krw || opt.price || opt.sale_price || activeWonPrice) || 0;
-                    const optVnd = priceInVnd(optWon);
-                    const optDiscount = opt.discount_rate || (opt.discount_percent ? `${opt.discount_percent}%` : null);
-                    const optImg = opt.image_url || opt.imageUrl || product.productImage;
-
-                    return (
-                      <button
-                        key={opt.id || `opt-${oIdx}`}
-                        type="button"
-                        disabled={isSoldOut}
-                        onClick={() => {
-                          setSelectedOptionIndex(oIdx);
-                          if (optImg) {
-                            setActiveImageIndex(0);
-                          }
-                        }}
-                        style={{
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'space-between',
-                          gap: '12px',
-                          padding: '10px 14px',
-                          borderRadius: '12px',
-                          border: isSelected 
-                            ? '2px solid var(--text-dark, #000000)' 
-                            : '1px solid var(--border-color, #E4E4E7)',
-                          backgroundColor: isSelected 
-                            ? 'var(--bg-subtle-purple, #F4F4F5)' 
-                            : (isSoldOut ? 'var(--bg-subtle-purple, #F9FAFB)' : 'var(--card-bg, #FFFFFF)'),
-                          opacity: isSoldOut ? 0.5 : 1,
-                          cursor: isSoldOut ? 'not-allowed' : 'pointer',
-                          textAlign: 'left',
-                          transition: 'all 0.15s ease',
-                          width: '100%'
-                        }}
-                      >
-                        <div style={{ minWidth: 0, flex: 1 }}>
-                          <div style={{
-                            fontSize: '0.84rem',
-                            fontWeight: isSelected ? 700 : 600,
-                            color: 'var(--text-dark, #000000)',
-                            lineHeight: 1.35,
-                            whiteSpace: 'normal',
-                            wordBreak: 'break-word'
-                          }}>
-                            {displayName}
-                          </div>
-                          {opt.subtitle_vi && (
-                            <div style={{ fontSize: '0.72rem', color: 'var(--text-muted, #71717A)', marginTop: '2px' }}>
-                              {opt.subtitle_vi}
-                            </div>
-                          )}
-                        </div>
-
-                        <div style={{ textAlign: 'right', flexShrink: 0 }}>
-                          {isSoldOut ? (
-                            <span style={{ fontSize: '0.76rem', fontWeight: 700, color: '#EF4444' }}>
-                              Hết hàng
-                            </span>
-                          ) : priceLoading ? (
-                            <span style={{ fontSize: '0.8rem', color: 'var(--text-light, #71717A)', letterSpacing: '2px' }}>···</span>
-                          ) : (
-                            <>
-                              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: '4px' }}>
-                                <strong style={{ fontSize: '0.86rem', color: 'var(--text-dark, #000000)' }}>
-                                  {formatVnd(optVnd)}
-                                </strong>
-                              </div>
-                              <div style={{ fontSize: '0.72rem', color: 'var(--text-muted, #71717A)' }}>
-                                {formatKrw(optWon)}
-                              </div>
-                            </>
-                          )}
-                        </div>
-                      </button>
-                    );
-                  })}
-                </div>
-                {liveOk && (
-                  <div style={{ fontSize: '0.72rem', color: 'var(--text-muted, #71717A)', marginTop: '8px' }}>
-                    Giá từng phân loại sẽ được xác nhận lại khi thanh toán.
-                  </div>
+              <div style={{ marginBottom: '18px' }}>
+                <label
+                  htmlFor="pdp-option-select"
+                  style={{ display: 'block', fontSize: '0.86rem', fontWeight: 700, color: 'var(--text-dark, #374151)', marginBottom: options.length > 1 ? '8px' : 0 }}
+                >
+                  Chọn phân loại :
+                </label>
+                {options.length > 1 && (
+                  <select
+                    id="pdp-option-select"
+                    value={selectedOptionIndex}
+                    onChange={(e) => {
+                      setSelectedOptionIndex(Number(e.target.value));
+                      setActiveImageIndex(0);
+                    }}
+                    style={{
+                      width: '100%',
+                      padding: '10px 12px',
+                      borderRadius: '10px',
+                      border: '1px solid var(--border-color, #E4E4E7)',
+                      backgroundColor: 'var(--card-bg, #FFFFFF)',
+                      color: 'var(--text-dark, #111827)',
+                      fontSize: '0.84rem',
+                      fontWeight: 600,
+                    }}
+                  >
+                    {options.map((opt, oIdx) => {
+                      const gone = Boolean(opt.is_sold_out || opt.status === 'out_of_stock');
+                      return (
+                        <option key={opt.id || `opt-${oIdx}`} value={oIdx} disabled={gone}>
+                          {getOptionDisplayName(opt, oIdx)}{gone ? ' — Hết hàng' : ''}
+                        </option>
+                      );
+                    })}
+                  </select>
                 )}
               </div>
             )}
