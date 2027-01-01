@@ -273,6 +273,7 @@ def batch(gap_ms: int = 2000):
     s = requests.Session(impersonate="chrome124")
     # Search API chặn fingerprint chrome124 (403), chỉ nhận "chrome".
     s_search = requests.Session(impersonate="chrome")
+    search_n = 0
     try:
         s.get(WARMUP_URL, timeout=15, headers=HDR)
     except Exception:
@@ -291,7 +292,17 @@ def batch(gap_ms: int = 2000):
         if not g:
             continue
         t0 = time.time()
-        out = search_fetch(g, session=s_search, retry_429=False) if mode == "search" else fetch(g, session=s, warmup=False, retry_429=False)
+        if mode == "search":
+            out = search_fetch(g, session=s_search, retry_429=False)
+            if out.get("status") == 403:
+                # Session search bị Akamai chặn sau ~200 request → session mới là đủ.
+                s_search = requests.Session(impersonate="chrome")
+                out = search_fetch(g, session=s_search, retry_429=False)
+            search_n += 1
+            if search_n % 150 == 0:
+                s_search = requests.Session(impersonate="chrome")
+        else:
+            out = fetch(g, session=s, warmup=False, retry_429=False)
         if out.get("status") == 429:
             # Session đã bị Akamai khoá: retry trên chính session này chỉ tốn 60s/SKU
             # rồi vẫn 429 (đo 6/12/2026: 29 SKU/30 phút, fail 100%).

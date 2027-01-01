@@ -141,7 +141,12 @@ async function drainRefresh() {
           } else {
             syncProductFromLive(key, val).catch(() => {});
           }
-        } else if (d.discontinued) markDiscontinued(g).catch(() => {});
+        } else if (d.discontinued) {
+          // Search có thể thiếu SKU tạm thời (index lag) → xác nhận bằng detail
+          // trước khi khoá bán, tránh ẩn oan sản phẩm đang bán.
+          const confirm = await fetchOY(g, { priority: 0, mode: 'detail' });
+          if (confirm.discontinued) markDiscontinued(g).catch(() => {});
+        }
         if (batch.length >= 25) { saveCache(); mirrorPrices(batch.splice(0)).catch(() => {}); }
       }
     }
