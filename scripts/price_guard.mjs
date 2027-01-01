@@ -13,6 +13,9 @@ const API = process.env.PRICE_API || 'http://127.0.0.1:8787';
 const STATE = path.resolve('reports/price_guard_state.json');
 const LOG = path.resolve('reports/price_guard.log');
 const DRY = process.argv.includes('--dry');
+// Mặc định chỉ ghi log: thông báo 성공률 mỗi 30' là nhiễu (sweep quét cả SKU ngừng bán).
+// Bật lại Telegram khi cần: PRICE_GUARD_NOTIFY=1
+const NOTIFY = process.env.PRICE_GUARD_NOTIFY === '1';
 
 const log = (line) => {
   fs.mkdirSync(path.dirname(LOG), { recursive: true });
@@ -33,6 +36,7 @@ const readEnv = () => {
 
 const telegram = async (text) => {
   if (DRY) return console.log('[dry]', text);
+  if (!NOTIFY) return log(`[silent] ${text.replace(/\n/g, ' ')}`);
   const env = readEnv();
   const token = env.TELEGRAM_BOT_TOKEN;
   const chat = env.TELEGRAM_HOME_CHANNEL || '8575761420';
@@ -109,7 +113,9 @@ if (h) {
   const okRate = dEff ? dOk / dEff : 1;
 
   if (d429 >= 10) alerts.push(`올리브영 429: 이번 주기 +${d429}건`);
-  if (dEff >= 20 && okRate < 0.95) alerts.push(`올리브영 성공률 ${Math.round(okRate * 100)}% (${dOk}/${dEff})`);
+  // Không cảnh báo 성공률: mẫu gồm cả SKU ngừng bán/remap nên luôn thấp giả tạo.
+  // Chỉ khi vừa 429 nhiều vừa ok thấp mới đáng báo.
+  if (d429 >= 10 && dEff >= 20 && okRate < 0.5) alerts.push(`올리브영 성공률 ${Math.round(okRate * 100)}% (${dOk}/${dEff})`);
   if (!w.alive && (w.queue || 0) > 0) alerts.push(`올리브영 워커 중단, 대기 ${w.queue}개`);
   const cov = h.optionsCoverage || {};
   if (cov.pct != null && cov.pct < 95) alerts.push(`옵션 커버리지 ${cov.pct}% (${cov.withOptions}/${cov.oy})`);
